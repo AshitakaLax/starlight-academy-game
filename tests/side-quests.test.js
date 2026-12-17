@@ -424,7 +424,10 @@ test("The Greenhouse Recipe Restorer applies photosynthesis inputs to incomplete
 
   for (const tier of tiers) {
     const scenarios = getPlantPhotosynthesisRecipeScenarios(tier);
-    assert.equal(scenarios.length, tier === "foundation" ? 1 : tier === "core" ? 2 : 3);
+    assert.equal(scenarios.length, tier === "foundation" ? 4 : tier === "core" ? 6 : 9);
+    const missingInputs = new Set(scenarios.map((scenario) => scenario.missingInput));
+    assert.equal(missingInputs.size, tier === "foundation" ? 2 : 3,
+      "every tier asks about more than one missing input, so the answer is not always the same");
     for (let index = 0; index < 32; index += 1) {
       const options = { seed: "recipe-restorer:" + tier + ":" + index, tier };
       const question = generators.generate(activity, options);

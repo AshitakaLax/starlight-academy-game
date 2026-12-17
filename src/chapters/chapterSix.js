@@ -221,7 +221,8 @@ export const chapterSixDefinition = createChapterDefinition({
       activityId: "chapter-06.photosynthesis-recipe",
       skillIds: ["science.plant-resources"],
       metadata: {
-        questionCount: 3,
+        // The recipe has one fixed answer, so asking it more than once would repeat the same question.
+        questionCount: 1,
         challengeLabel: "Photosynthesis recipe",
         successText: "The photosynthesis recipe is complete!"
       }

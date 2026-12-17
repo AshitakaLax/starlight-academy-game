@@ -46,7 +46,7 @@ test("Chapter 6 is registered after Chapter 5 with lifecycle, resource, and phot
   assert.deepEqual(chapterSixDefinition.activities.map((activity) => activity.type), [
     "story", "learning", "learning", "challenge", "story"
   ]);
-  assert.deepEqual(chapterSixDefinition.activities.slice(1, 4).map((activity) => activity.metadata.questionCount), [4, 4, 3]);
+  assert.deepEqual(chapterSixDefinition.activities.slice(1, 4).map((activity) => activity.metadata.questionCount), [4, 4, 1]);
   assert.deepEqual(chapterSixReward.replayPolicy, { type: "once" });
   assert.equal(chapterSixReward.sourceId, "chapter-06");
 });

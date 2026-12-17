@@ -1,7 +1,7 @@
 import { selectUiPreferences } from "./uiPreferences.js";
 import { selectAudioSettings } from "../systems/audio/audioSettings.js";
 import { selectNarrationSettings } from "../systems/narration/narrationSettings.js";
-import { checkActivityAnswer } from "../systems/curriculum/answerRules.js";
+import { createQuestionAttempt, pickFreshQuestion, questionContentKey } from "../systems/curriculum/questionAttempt.js";
 import { selectSupportedSkillTier } from "../systems/curriculum/adaptiveDifficulty.js";
 import { createChapterInputController } from "../gameplay/chapter-runtime/chapterInput.js";
 import { selectEconomy } from "../systems/economy/economyState.js";
@@ -10,6 +10,9 @@ import { gameConfig } from "../config/gameConfig.js";
 import { renderColoringCanvas } from "../gameplay/coloring/renderColoringCanvas.js";
 import { createAcademyScene } from "../rendering/scenes/createAcademyScene.js";
 import { createPetCharacterPresentation } from "./petCharacter.js";
+import {
+  describeIncorrectAnswer, describeQuestionSolved, describeUnlockRequirement
+} from "./chapterMessages.js";
 
 const DESTINATIONS = Object.freeze({
   chapters: Object.freeze({
@@ -501,10 +504,12 @@ export function createAcademyShell({
   let chapterQuestion = null;
   let chapterQuestionForActivity = null;
   let chapterQuestionIndex = 0;
-  let chapterQuestionAttempts = 0;
+  let chapterAttempt = null;
+  let chapterAskedQuestionKeys = [];
   let chapterQuestionSeedSequence = 0;
   let chapterHintPresentation = null;
   let chapterActivityFeedback = "";
+  let chapterCelebration = "";
   let chapterGymnasticsCompleted = false;
   let gymnasticsSession = null;
   let gymnasticsClock = null;
@@ -879,11 +884,27 @@ export function createAcademyShell({
       : coloringStatusMessage;
   }
 
+  /** Record evidence for a question the learner answered but did not solve, e.g. before skipping it. */
+  function recordAbandonedQuestion() {
+    if (!chapterAttempt || chapterAttempt.solved || !chapterQuestion) return;
+    const evidence = chapterAttempt.takeEvidence(hintService?.getSession?.(chapterQuestion.id)?.lastHintStage ?? 0);
+    if (evidence) store.dispatch({ type: "curriculum/evidence-recorded", payload: evidence });
+  }
+
+  function setChapterQuestion(question) {
+    recordAbandonedQuestion();
+    chapterQuestion = question;
+    chapterAttempt = question ? createQuestionAttempt(question) : null;
+    if (question) chapterAskedQuestionKeys = [...chapterAskedQuestionKeys, questionContentKey(question)];
+  }
+
   function resetChapterQuestion() {
+    recordAbandonedQuestion();
     chapterQuestion = null;
+    chapterAttempt = null;
+    chapterAskedQuestionKeys = [];
     chapterQuestionForActivity = null;
     chapterQuestionIndex = 0;
-    chapterQuestionAttempts = 0;
     chapterHintPresentation = null;
     chapterActivityFeedback = "";
   }
@@ -896,14 +917,19 @@ export function createAcademyShell({
     if (chapterQuestionForActivity !== activity.id) {
       chapterQuestionForActivity = activity.id;
       chapterQuestionIndex = 0;
-      chapterQuestionAttempts = 0;
+      chapterAskedQuestionKeys = [];
       chapterHintPresentation = null;
       chapterActivityFeedback = "";
     }
     const skillId = definition.skillIds[0];
     const tier = selectSupportedSkillTier(store.getState(), skillId, definition.supportedTiers);
-    const seed = [activeChapterId, activity.id, String(chapterQuestionIndex), String(chapterQuestionSeedSequence++)].join(":");
-    chapterQuestion = questionGeneratorRegistry.generate(definition, { seed, tier });
+    const baseSeed = [activeChapterId, activity.id, String(chapterQuestionIndex), String(chapterQuestionSeedSequence++)].join(":");
+    setChapterQuestion(pickFreshQuestion({
+      generate: (seed) => questionGeneratorRegistry.generate(definition, { seed, tier }),
+      seeds: Array.from({ length: 12 }, (_, index) => index === 0 ? baseSeed : baseSeed + ":" + index),
+      askedKeys: chapterAskedQuestionKeys,
+      lastKey: chapterAskedQuestionKeys.at(-1) ?? null
+    }));
     return chapterQuestion;
   }
 
@@ -1668,8 +1694,13 @@ export function createAcademyShell({
         button.type = "button";
         button.className = "chapter-answer-choice";
         button.dataset.chapterAnswer = String(choice);
-        button.textContent = (choiceIndex + 1) + ". " + String(choice);
-        button.setAttribute("aria-label", "Choice " + (choiceIndex + 1) + ", answer " + choice);
+        const tried = chapterAttempt?.hasTried(choice) === true;
+        // A tried choice is marked with a symbol and words, not only a color, and cannot be chosen again.
+        button.textContent = (choiceIndex + 1) + ". " + String(choice) + (tried ? " ✕" : "");
+        button.disabled = tried;
+        if (tried) button.dataset.answerState = "tried";
+        button.setAttribute("aria-label", "Choice " + (choiceIndex + 1) + ", answer " + choice
+          + (tried ? ", already tried" : ""));
         choices.append(button);
       }
       card.append(choices);
@@ -1687,7 +1718,7 @@ export function createAcademyShell({
       hintButton.dataset.chapterAction = "request-hint";
       hintButton.textContent = "Ask Professor Hoot for a hint";
       tools.append(hintButton);
-      if (chapterQuestionAttempts > 0) {
+      if ((chapterAttempt?.attempts ?? 0) > 0) {
         const parallelButton = documentRef.createElement("button");
         parallelButton.type = "button";
         parallelButton.className = "wardrobe-secondary-action";
@@ -1732,53 +1763,47 @@ export function createAcademyShell({
     appendChapterText(body, "p", activity.description);
   }
 
-  function recordChapterEvidence(question, correct, hintLevel) {
-    if (!question?.skillIds?.length) return;
-    store.dispatch({
-      type: "curriculum/evidence-recorded",
-      payload: {
-        skillId: question.skillIds[0],
-        activityId: question.activityId,
-        tier: question.tier,
-        correct,
-        hintLevel: Math.max(0, Math.min(3, hintLevel)),
-        attempts: 1
-      }
-    });
-  }
-
   function submitChapterAnswer(answer) {
-    if (!activeChapterSession || !chapterQuestion) return;
+    if (!activeChapterSession || !chapterQuestion || !chapterAttempt) return;
     const question = chapterQuestion;
-    const correct = checkActivityAnswer(answer, question.correctAnswer, question.answerRules);
-    chapterQuestionAttempts += 1;
-    if (correct) {
+    const result = chapterAttempt.submit(answer);
+    if (result.status === "repeated" || result.status === "already-solved") {
+      chapterActivityFeedback = "You already tried " + String(answer) + ". Choose one of the other answers.";
+      renderChapters();
+      focusChapterStep();
+      return;
+    }
+    chapterCelebration = "";
+    if (result.correct) {
       const hintLevel = hintService?.getSession?.(question.id)?.lastHintStage ?? 0;
-      recordChapterEvidence(question, true, hintLevel);
+      const evidence = chapterAttempt.takeEvidence(hintLevel);
+      if (evidence) store.dispatch({ type: "curriculum/evidence-recorded", payload: evidence });
       hintService?.complete?.(question.id);
+      audioService?.playSfx?.("correct");
       const snapshot = activeChapterSession.getSnapshot();
       const activity = snapshot.currentActivity;
-      const questionCount = Math.max(1, Number.isInteger(activity?.metadata?.questionCount) ? activity.metadata.questionCount : 1);
+      const metadata = activity?.metadata ?? {};
+      const questionCount = Math.max(1, Number.isInteger(metadata.questionCount) ? metadata.questionCount : 1);
       if (chapterQuestionIndex + 1 >= questionCount) {
-        chapterActivityFeedback = activity?.metadata?.successText ?? "Lovely work. You completed this activity.";
-        activeChapterSession.completeActivity();
+        chapterCelebration = metadata.successText ?? "Lovely work. You completed this activity.";
         resetChapterQuestion();
+        activeChapterSession.completeActivity();
       } else {
         chapterQuestionIndex += 1;
         chapterQuestion = null;
-        chapterQuestionAttempts = 0;
+        chapterAttempt = null;
         chapterHintPresentation = null;
-        chapterActivityFeedback = "Lantern lit! One more puzzle is waiting.";
+        chapterActivityFeedback = describeQuestionSolved({
+          metadata, solvedCount: chapterQuestionIndex, questionCount
+        });
       }
       renderChapters();
       focusChapterStep();
       return;
     }
     const presentation = hintService?.recordIncorrect?.(question) ?? null;
-    const hintLevel = presentation?.stage ?? hintService?.getSession?.(question.id)?.lastHintStage ?? 0;
-    recordChapterEvidence(question, false, hintLevel);
     chapterHintPresentation = presentation;
-    chapterActivityFeedback = "Good try. Take another look, use a clue, and try again. There is no penalty for taking your time.";
+    chapterActivityFeedback = describeIncorrectAnswer(answer, { hintStage: presentation?.stage ?? 0 });
     renderChapters();
     focusChapterStep();
   }
@@ -1789,7 +1814,7 @@ export function createAcademyShell({
       completionButton?.focus?.();
       return;
     }
-    const firstAnswer = panel.chapterActivityBody.querySelector("[data-chapter-answer]");
+    const firstAnswer = panel.chapterActivityBody.querySelector("[data-chapter-answer]:not([disabled])");
     if (firstAnswer && typeof firstAnswer.focus === "function") {
       firstAnswer.focus();
       return;
@@ -1880,7 +1905,7 @@ export function createAcademyShell({
         action.dataset.chapterAction = "start";
         action.dataset.chapterId = chapter.id;
         action.disabled = !chapter.prerequisitesMet;
-        action.textContent = !chapter.prerequisitesMet ? "Complete earlier chapters first"
+        action.textContent = !chapter.prerequisitesMet ? describeUnlockRequirement(chapter.prerequisiteChapterIds?.[0])
           : chapter.progress.status === "completed" ? "Replay chapter"
             : chapter.progress.status === "in-progress" ? "Continue adventure" : "Begin adventure";
         card.append(number, title, description, objectives, details, action);
@@ -1920,14 +1945,14 @@ export function createAcademyShell({
               ? "Completed " + quest.progress.completedRuns + (quest.progress.completedRuns === 1 ? " time" : " times")
               : quest.progress.status === "in-progress"
                 ? "Step " + (quest.progress.currentActivityIndex + 1) + " of " + quest.activities.length
-                : "Ready when Chapter 1 is complete");
+                : quest.prerequisitesMet ? "Ready to begin" : "Locked");
           const action = documentRef.createElement("button");
           action.type = "button";
           action.className = "wardrobe-primary-action";
           action.dataset.chapterAction = "start";
           action.dataset.chapterId = quest.id;
           action.disabled = !quest.prerequisitesMet;
-          action.textContent = !quest.prerequisitesMet ? "Complete Chapter 1 to unlock"
+          action.textContent = !quest.prerequisitesMet ? describeUnlockRequirement(quest.prerequisiteChapterIds?.[0])
             : quest.progress.status === "completed" ? "Replay optional quest"
               : quest.progress.status === "in-progress" ? "Continue optional quest" : "Start optional quest";
           card.append(number, title, description, objectives, details, action);
@@ -1986,7 +2011,10 @@ export function createAcademyShell({
         + bestMessage + wardrobeMessage;
       return;
     }
-    panel.chapterSessionStatus.textContent = "Your place is saved automatically after each activity. You can safely exit at any time.";
+    panel.chapterSessionStatus.textContent = chapterCelebration
+      ? "✓ " + chapterCelebration
+      : "Your place is saved automatically after each activity. You can safely exit at any time.";
+    panel.chapterSessionStatus.dataset.celebrating = String(Boolean(chapterCelebration));
     panel.chapterSessionProgress.textContent = "ACTIVITY " + (snapshot.currentActivityIndex + 1) + " OF " + snapshot.activityCount;
     panel.chapterSessionTitle.textContent = activity?.title ?? snapshot.title;
     panel.chapterSessionDescription.textContent = activity?.description ?? snapshot.description;
@@ -2088,9 +2116,7 @@ export function createAcademyShell({
       action.dataset.chapterId = entry.id;
       if (entry.type === "quest") action.dataset.returnDock = "quests";
       action.disabled = entry.status === "locked";
-      const sourceChapter = entry.prerequisiteChapterId
-        ? "Chapter " + entry.prerequisiteChapterId.slice(-2) : "an earlier chapter";
-      action.textContent = entry.status === "locked" ? "Complete " + sourceChapter + " to unlock"
+      action.textContent = entry.status === "locked" ? describeUnlockRequirement(entry.prerequisiteChapterId)
         : entry.status === "completed" ? (entry.type === "quest" ? "Replay optional quest" : "Replay chapter")
           : entry.status === "in-progress" ? (entry.type === "quest" ? "Continue optional quest" : "Continue chapter")
             : (entry.type === "quest" ? "Begin optional quest" : "Begin chapter");
@@ -2129,12 +2155,16 @@ export function createAcademyShell({
         }
         activeChapterId = control.dataset.chapterId;
         resetChapterQuestion();
+        chapterCelebration = "";
         activeChapterSession = chapterRuntimeService.createSession(activeChapterId);
         activeChapterSession.start();
       } else if (action === "complete-activity" && activeChapterSession) {
+        chapterCelebration = "";
         activeChapterSession.completeActivity();
         resetChapterQuestion();
       } else if (action === "skip-activity" && activeChapterSession) {
+        chapterCelebration = "";
+        recordAbandonedQuestion();
         if (activeChapterSession.getSnapshot().currentActivity?.type === "gymnastics") {
           stopGymnasticsClock();
           gymnasticsSession = null;
@@ -2150,8 +2180,7 @@ export function createAcademyShell({
       } else if (action === "parallel-question" && activeChapterSession && chapterQuestion) {
         const result = hintService?.solveParallel?.(chapterQuestion.id);
         if (result?.question) {
-          chapterQuestion = result.question;
-          chapterQuestionAttempts = 0;
+          setChapterQuestion(result.question);
           chapterHintPresentation = null;
           chapterActivityFeedback = "Here is a fresh example with the same skill. You can do it!";
         }
@@ -2160,6 +2189,8 @@ export function createAcademyShell({
         const paragraphs = activity?.metadata?.paragraphs ?? [];
         if (paragraphs.length) narrationService.speak(paragraphs.join(" "));
       } else if (action === "exit" && activeChapterSession) {
+        recordAbandonedQuestion();
+        chapterCelebration = "";
         activeChapterSession.exit();
         activeChapterSession = null;
         activeChapterId = null;
@@ -2378,6 +2409,8 @@ export function createAcademyShell({
         if (snapshot.stage === "completed" && !chapterGymnasticsCompleted
             && activeChapterSession?.getSnapshot?.().currentActivity?.type === "gymnastics") {
           chapterGymnasticsCompleted = true;
+          chapterCelebration = activeChapterSession.getSnapshot().currentActivity?.metadata?.successText
+            ?? "Routine complete! Your ribbon dance is saved.";
           activeChapterSession.completeActivity();
           resetChapterQuestion();
           renderChapters();

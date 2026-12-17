@@ -434,6 +434,9 @@ button:disabled { cursor: not-allowed; opacity: .55; }
 .chapter-session-panel { display: grid; gap: 12px; padding: 19px; border: 1px solid #e4d7ed; border-radius: 15px; background: #fff; }
 .chapter-session-panel[hidden], .chapter-session-completion[hidden], .chapter-session-actions[hidden], .chapter-path-list[hidden], .chapter-path-panel[hidden] { display: none !important; }
 .chapter-session-status { margin: 0; padding: 10px 12px; border-radius: 9px; color: #684f7b; background: #f8f2fc; font-size: .72rem; font-weight: 800; }
+.chapter-session-status[data-celebrating="true"] { border: 1px solid #e9cf8d; color: #5f4a1d; background: linear-gradient(120deg, #fff8e3, #fdf0f7); font-size: .86rem; }
+.academy-shell[data-reduced-motion="false"] .chapter-session-status[data-celebrating="true"] { animation: chapter-celebrate .5s ease-out; }
+@keyframes chapter-celebrate { from { transform: scale(.97); opacity: .4; } to { transform: none; opacity: 1; } }
 .chapter-session-panel h3 { margin: 0; color: #5a456e; font-family: Georgia, serif; font-size: 1.2rem; }
 .chapter-session-panel > p:not(.chapter-session-status):not(.academy-overline) { margin: 0; color: #786b83; font-size: .76rem; line-height: 1.55; }
 .chapter-session-type { color: #957da4 !important; font-size: .65rem !important; font-weight: 900; letter-spacing: .06em; }
@@ -500,7 +503,14 @@ button:disabled { cursor: not-allowed; opacity: .55; }
   font-weight: 700;
   cursor: pointer;
 }
-.chapter-answer-choice:hover { background: #f5eefb; }
+.chapter-answer-choice:hover:not(:disabled) { background: #f5eefb; }
+.chapter-answer-choice[data-answer-state="tried"] {
+  border-style: dashed;
+  background: #f6f3f8;
+  color: #9b8ea6;
+  text-decoration: line-through;
+  cursor: not-allowed;
+}
 .chapter-answer-choice:focus-visible,
 .chapter-question-tools button:focus-visible,
 .chapter-story-scene button:focus-visible {

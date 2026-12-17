@@ -170,7 +170,7 @@ def main() -> None:
                 "The first two optional quests are missing from the Quest Board.")
         require("Ready to begin" in quests_text,
                 "Chapter 1 side quests did not unlock.")
-        require("Complete Chapter 02 to unlock" in quests_text,
+        require("Complete Chapter 2 to unlock" in quests_text,
                 "Chapter 2 quest gating is not shown.")
 
         click_button(page, "Pets")

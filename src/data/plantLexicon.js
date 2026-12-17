@@ -116,33 +116,83 @@ export function getPlantResourceScenarios(tier = "core") {
 
 /**
  * Partly completed photosynthesis recipes for application questions.
- * Foundation introduces one missing-input pattern; Core adds a second;
- * Stretch includes all three possible missing inputs.
+ * Foundation uses the inputs a learner can see missing (water and light);
+ * Core adds carbon dioxide, which comes invisibly from the air; Stretch adds
+ * scenes that mention mineral nutrients or oxygen as distractions. Each tier
+ * has several scenes so a quest does not ask the same card twice in a row.
  */
 export const plantPhotosynthesisRecipeScenarios = deepFreeze([
   {
-    id: "recipe-missing-carbon-dioxide",
-    tier: "foundation",
-    missingInput: "Carbon dioxide",
-    availableInputs: ["Sunlight", "Water"],
-    title: "The fresh-air recipe card",
-    scenario: "The plant has sunlight and water, but the greenhouse air is not being refreshed around its leaves."
-  },
-  {
     id: "recipe-missing-water",
-    tier: "core",
+    tier: "foundation",
     missingInput: "Water",
     availableInputs: ["Sunlight", "Carbon dioxide"],
     title: "The dry-roots recipe card",
     scenario: "The leaves receive sunlight and fresh air, but the growing mix is dry and the roots cannot absorb water."
   },
   {
+    id: "recipe-forgotten-watering-can",
+    tier: "foundation",
+    missingInput: "Water",
+    availableInputs: ["Sunlight", "Carbon dioxide"],
+    title: "The forgotten watering can",
+    scenario: "A sunflower sits by a bright, open window, but nobody has watered its pot for many days."
+  },
+  {
     id: "recipe-missing-sunlight",
-    tier: "stretch",
+    tier: "foundation",
     missingInput: "Sunlight",
     availableInputs: ["Water", "Carbon dioxide"],
     title: "The dark-greenhouse recipe card",
     scenario: "The plant has water and fresh air, but it is growing in a dark room without light."
+  },
+  {
+    id: "recipe-covered-seedlings",
+    tier: "foundation",
+    missingInput: "Sunlight",
+    availableInputs: ["Water", "Carbon dioxide"],
+    title: "The covered seedling tray",
+    scenario: "A thick cloth was left over the seedling tray. The soil is moist and air reaches the leaves, but no light gets through."
+  },
+  {
+    id: "recipe-missing-carbon-dioxide",
+    tier: "core",
+    missingInput: "Carbon dioxide",
+    availableInputs: ["Sunlight", "Water"],
+    title: "The fresh-air recipe card",
+    scenario: "The plant has sunlight and water, but the greenhouse air is not being refreshed around its leaves."
+  },
+  {
+    id: "recipe-shut-vents",
+    tier: "core",
+    missingInput: "Carbon dioxide",
+    availableInputs: ["Sunlight", "Water"],
+    title: "The shut-vents recipe card",
+    scenario: "Every greenhouse vent has been closed all week. The plants have bright light and damp soil, but very little fresh air reaches their leaves."
+  },
+  {
+    id: "recipe-fertilized-but-thirsty",
+    tier: "stretch",
+    missingInput: "Water",
+    availableInputs: ["Sunlight", "Carbon dioxide"],
+    title: "The fertilized fern",
+    scenario: "The fern's pot has fresh plant food full of mineral nutrients, and it sits in a sunny, airy room, but its soil has been dry for a week."
+  },
+  {
+    id: "recipe-basement-shelf",
+    tier: "stretch",
+    missingInput: "Sunlight",
+    availableInputs: ["Water", "Carbon dioxide"],
+    title: "The basement shelf",
+    scenario: "A potted herb has damp soil, fresh air from an open vent, and plenty of mineral nutrients, but it sits on a basement shelf with no lamp or window."
+  },
+  {
+    id: "recipe-oxygen-chamber",
+    tier: "stretch",
+    missingInput: "Carbon dioxide",
+    availableInputs: ["Sunlight", "Water"],
+    title: "The science test chamber",
+    scenario: "In a test chamber, a plant gets bright light and plenty of water, but the air pumped in is pure oxygen with no carbon dioxide in it."
   }
 ]);
 
