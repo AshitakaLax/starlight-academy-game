@@ -4,61 +4,147 @@ const SPECIES_DEFAULTS = Object.freeze({
   "nymph-kitten": Object.freeze({ primaryColor: "#b5a3c9", secondaryColor: "#756589", accentColor: "#e6c98b" })
 });
 
-const SPECIES_ART = Object.freeze({
-  pegasus: [
-    '<g class="pet-character-tail"><path d="M51 91 Q31 82 28 98 Q39 111 51 103 Q37 109 36 119" fill="none" stroke="var(--pet-secondary)" stroke-width="9" stroke-linecap="round"/><path d="M35 112l-7 7" stroke="var(--pet-accent)" stroke-width="3" stroke-linecap="round"/></g>',
-    '<g class="pet-character-wing pet-character-wing--far"><path d="M73 76 Q43 52 48 30 Q70 34 84 63 Q91 40 105 38 Q111 64 91 85Z" fill="var(--pet-secondary)" stroke="#806b91" stroke-width="2.5" stroke-linejoin="round"/><path d="M57 43 Q70 51 80 72 M72 38 Q83 49 88 69 M89 43 Q96 54 94 71" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" opacity=".78"/></g>',
-    '<g class="pet-character-body" stroke="#76627f" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">',
-    '<path d="M68 92 Q68 116 63 126 M84 103 Q85 119 82 129 M104 102 Q108 117 110 128 M119 88 Q126 109 126 124" fill="none" stroke="var(--pet-primary)" stroke-width="10"/><path d="M58 127h10 M77 130h11 M105 129h11 M121 125h11" fill="none" stroke="#806a8b" stroke-width="4"/>',
-    '<ellipse cx="91" cy="91" rx="38" ry="23" fill="var(--pet-primary)"/>',
-    '<path d="M105 93 Q111 76 111 62 Q112 45 128 43 Q145 44 146 59 Q147 71 132 76 L121 75 L119 101" fill="var(--pet-primary)"/>',
-    '<path d="M125 47 Q118 31 126 26 Q137 30 139 46" fill="var(--pet-primary)"/><path d="M128 47 Q128 37 132 34" fill="none" stroke="#fff" stroke-width="2" opacity=".75"/>',
-    '<path d="M113 51 Q101 34 109 27 Q119 31 123 43 Q128 27 139 29 Q143 39 135 48 Q151 37 155 46 Q150 58 137 58" fill="var(--pet-secondary)" stroke="#806b91"/>',
-    '<path d="M118 65 Q132 83 148 70 Q141 89 123 81" fill="var(--pet-secondary)" stroke="#806b91"/>',
-    '<ellipse cx="136" cy="57" rx="3.6" ry="5" fill="#44364f" stroke="none" class="pet-character-eye"/><circle cx="137" cy="55" r="1.2" fill="#fff" stroke="none"/>',
-    '<path d="M146 68q3 3 6 0" fill="none"/><ellipse cx="150" cy="63" rx="2" ry="1.5" fill="#8b6478" stroke="none"/>',
-    '<path d="M80 82 Q71 66 75 56 Q86 62 92 78" fill="var(--pet-secondary)" opacity=".9"/><path d="M76 83 Q70 70 64 68" fill="none" stroke="#9f84b4" stroke-width="3"/>',
-    '</g>',
-    '<g class="pet-character-wing pet-character-wing--near"><path d="M82 79 Q54 70 52 54 Q70 48 91 70 Q96 52 109 48 Q116 68 97 88Z" fill="var(--pet-secondary)" stroke="#806b91" stroke-width="2.2"/><path d="M61 57 Q75 63 88 78 M80 54 Q91 62 95 79 M98 55 Q105 65 102 80" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round" opacity=".8"/></g>',
-    '<path d="M154 92l3 6 7 1-5 5 1 7-6-4-6 4 1-7-5-5 7-1Z" fill="var(--pet-accent)" stroke="none" opacity=".95"/>',
-    '<path d="M64 48l2 4 5 1-4 3 1 5-4-3-4 3 1-5-4-3 5-1Z" fill="var(--pet-accent)" stroke="none"/>'
-  ].join(""),
-  phoenix: [
-    '<g class="pet-character-tail"><path d="M81 111 Q67 132 51 128 Q55 115 73 105 Q55 112 42 104 Q50 94 73 96" fill="var(--pet-secondary)" stroke="#965b63" stroke-width="2.3"/><path d="M55 119q-2 8-8 9 M57 107q-8 0-13-4" fill="none" stroke="var(--pet-accent)" stroke-width="3" stroke-linecap="round"/></g>',
-    '<g class="pet-character-wing pet-character-wing--far"><path d="M88 85 Q61 76 45 53 Q50 39 65 48 Q72 29 86 41 Q100 51 105 76Z" fill="var(--pet-secondary)" stroke="#94575c" stroke-width="2.5"/><path d="M53 53q20 10 39 30 M68 44q15 12 25 33 M83 46q11 11 14 25" fill="none" stroke="var(--pet-accent)" stroke-width="3" stroke-linecap="round"/></g>',
-    '<g class="pet-character-body" stroke="#965b63" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round">',
-    '<path d="M81 104 Q77 119 68 126 M100 105 Q105 119 116 123" fill="none" stroke="#c65d52" stroke-width="7"/><path d="M64 127l8-1 M112 124l8 2" fill="none" stroke="#8f665c" stroke-width="3"/>',
-    '<path d="M66 96 Q69 65 93 62 Q118 62 124 93 Q121 116 96 118 Q72 116 66 96Z" fill="var(--pet-primary)"/>',
-    '<path d="M95 76 Q91 56 104 43 Q117 37 128 48 Q139 61 128 75 Q120 83 111 80 L108 97" fill="var(--pet-primary)"/>',
-    '<path d="M124 60l20 7-18 8Z" fill="var(--pet-accent)" stroke="#965b63"/><path d="M107 43 Q97 30 105 22 Q114 28 115 39 Q122 26 132 30 Q135 39 126 47" fill="var(--pet-secondary)"/>',
-    '<path d="M81 74 Q61 60 57 77 Q61 92 82 94" fill="none" stroke="var(--pet-accent)" stroke-width="8" opacity=".9"/>',
-    '<ellipse cx="121" cy="57" rx="3.6" ry="5" fill="#4a3546" stroke="none" class="pet-character-eye"/><circle cx="122" cy="55" r="1.2" fill="#fff" stroke="none"/>',
-    '<path d="M126 70q4 3 7 0" fill="none"/><circle cx="137" cy="68" r="2" fill="#e78972" stroke="none"/>',
-    '<path d="M151 43q-8-11-1-17 9 7 1 17 M158 50q8-14 15-8-2 12-15 8" fill="var(--pet-accent)" stroke="#d18455" stroke-width="1.5"/>',
-    '</g>',
-    '<g class="pet-character-wing pet-character-wing--near"><path d="M91 86 Q65 75 58 58 Q63 48 75 56 Q87 48 99 65 Q108 79 105 94Z" fill="var(--pet-secondary)" stroke="#94575c" stroke-width="2.4"/><path d="M65 61q18 8 31 26 M79 58q13 12 19 29" fill="none" stroke="var(--pet-accent)" stroke-width="3" stroke-linecap="round"/></g>',
-    '<path d="M45 31l3 7 8 1-6 5 1 8-6-4-7 4 2-8-6-5 8-1Z" fill="var(--pet-accent)"/>'
-  ].join(""),
-  "nymph-kitten": [
-    '<g class="pet-character-tail"><path d="M113 105 Q149 112 148 87 Q147 72 135 78 Q128 83 136 90" fill="none" stroke="var(--pet-secondary)" stroke-width="11" stroke-linecap="round"/><path d="M140 80q8-6 13 2" fill="none" stroke="var(--pet-accent)" stroke-width="3" stroke-linecap="round"/></g>',
-    '<g class="pet-character-wing pet-character-wing--far"><path d="M67 83 Q43 65 51 49 Q66 49 80 72 Q89 54 102 56 Q107 77 84 91Z" fill="var(--pet-secondary)" stroke="#87769a" stroke-width="2.2"/><path d="M57 56q12 10 20 27 M75 57q9 8 12 22" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round"/></g>',
-    '<g class="pet-character-body" stroke="#756589" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">',
-    '<ellipse cx="95" cy="102" rx="32" ry="25" fill="var(--pet-primary)"/>',
-    '<path d="M76 111 Q75 126 67 129 M96 119 Q97 129 91 132 M112 114 Q119 125 121 130" fill="none" stroke="var(--pet-primary)" stroke-width="9"/><path d="M62 130h10 M87 133h10 M117 131h9" fill="none" stroke="#756589" stroke-width="3.5"/>',
-    '<path d="M61 64 Q52 38 63 26 Q78 29 82 52 Q99 38 115 49 Q132 61 126 84 Q122 108 95 109 Q67 107 59 86Z" fill="var(--pet-primary)"/>',
-    '<path d="M64 49 Q52 16 68 15 Q84 26 82 51Z" fill="var(--pet-secondary)"/><path d="M107 48 Q116 15 130 27 Q137 44 120 58Z" fill="var(--pet-secondary)"/>',
-    '<path d="M67 26l8 20-10-5 M124 30l-8 21 11-7" fill="none" stroke="#e9dce8" stroke-width="3"/>',
-    '<path d="M77 54q8-7 15 0 M105 54q8-7 14 0" fill="none" stroke="var(--pet-secondary)" stroke-width="5"/>',
-    '<ellipse cx="83" cy="70" rx="3.5" ry="5" fill="#493b5a" stroke="none" class="pet-character-eye"/><ellipse cx="111" cy="70" rx="3.5" ry="5" fill="#493b5a" stroke="none" class="pet-character-eye"/><circle cx="84" cy="68" r="1.1" fill="#fff" stroke="none"/><circle cx="112" cy="68" r="1.1" fill="#fff" stroke="none"/>',
-    '<path d="M93 79q4-4 8 0q-4 7-8 0Z" fill="#d98eaa" stroke="none"/><path d="M98 85q-5 8-10 2 M98 85q5 8 10 2" fill="none" stroke="#756589" stroke-width="1.8"/>',
-    '<ellipse cx="70" cy="81" rx="6" ry="3.5" fill="#e8a8bd" stroke="none" opacity=".8"/><ellipse cx="121" cy="81" rx="6" ry="3.5" fill="#e8a8bd" stroke="none" opacity=".8"/>',
-    '<path d="M74 42q7-12 15-7 M99 37q10-8 18 2" fill="none" stroke="var(--pet-accent)" stroke-width="4"/>',
-    '</g>',
-    '<g class="pet-character-wing pet-character-wing--near"><path d="M81 85 Q58 79 57 63 Q72 57 91 79 Q99 63 110 64 Q116 80 99 93Z" fill="var(--pet-secondary)" stroke="#87769a" stroke-width="2"/><path d="M64 66q14 8 24 19 M87 68q8 8 10 19" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/></g>',
-    '<path d="M47 92l3 6 6 1-5 4 1 7-5-4-6 4 1-7-5-4 6-1Z" fill="var(--pet-accent)"/>'
-  ].join("")
-});
+const EYE_COLOR = "#3b2d48";
+const BLUSH_COLOR = "#f4a3bd";
+const MOUTH_COLOR = "#c4607f";
+const SPARKLE_PATH = "M0-6L1.6-1.6L6 0L1.6 1.6L0 6L-1.6 1.6L-6 0L-1.6-1.6Z";
+const HEART_PATH = "M0 4.5C-5-1-7.5-3.5-5.5-6.2C-3.8-8.2-1.2-7.6 0-5.3C1.2-7.6 3.8-8.2 5.5-6.2C7.5-3.5 5-1 0 4.5Z";
 
+/**
+ * An element that CSS animates must not carry its own SVG `transform`
+ * attribute, because the animated CSS transform replaces it. Moving parts
+ * are therefore wrappers around children that hold their own position.
+ */
+function sparkle(x, y, scale, fill, className) {
+  return '<g class="' + className + '"><path d="' + SPARKLE_PATH + '" transform="translate(' + x + " " + y + ") scale(" + scale + ')" fill="' + fill + '" stroke="none"/></g>';
+}
+
+function heart(x, y, scale, className) {
+  return '<g class="' + className + '"><path d="' + HEART_PATH + '" transform="translate(' + x + " " + y + ") scale(" + scale + ')" fill="#ee8fa8" stroke="#b96b8a" stroke-width="1.2"/></g>';
+}
+
+function eyePair(eyes) {
+  return eyes.map(([x, y]) => '<ellipse class="pet-character-eye" cx="' + x + '" cy="' + y + '" rx="5" ry="6.5" fill="' + EYE_COLOR + '" stroke="none"/>'
+    + '<circle cx="' + (x + 1.8) + '" cy="' + (y - 2.6) + '" r="2" fill="#fff" stroke="none"/>'
+    + '<circle cx="' + (x - 1.4) + '" cy="' + (y + 2.8) + '" r="1" fill="#fff" stroke="none"/>').join("");
+}
+
+function happyEyes(eyes) {
+  return eyes.map(([x, y]) => '<path d="M' + (x - 5.5) + " " + (y + 1) + " Q" + x + " " + (y - 6) + " " + (x + 5.5) + " " + (y + 1) + '"/>').join("");
+}
+
+function cheeks(points) {
+  return points.map(([x, y]) => '<ellipse cx="' + x + '" cy="' + y + '" rx="5.5" ry="3.3" fill="' + BLUSH_COLOR + '" stroke="none" opacity=".75"/>').join("");
+}
+
+/** The parts of each species. Faces share one structure so every pet can blink, smile and chomp. */
+const SPECIES_ART = Object.freeze({
+  pegasus: Object.freeze({
+    outline: "#6f5a7e",
+    mouth: Object.freeze([148, 79]),
+    headTop: Object.freeze([124, 38]),
+    headAnchor: "translate(119 36) rotate(-12) scale(.62)",
+    neckAnchor: "translate(121 91)",
+    ambient: [
+      sparkle(32, 42, 0.9, "var(--pet-accent)", "pet-character-mote pet-character-mote--1"),
+      sparkle(160, 34, 0.75, "var(--pet-accent)", "pet-character-mote pet-character-mote--2"),
+      sparkle(22, 74, 0.7, "#fff", "pet-character-mote pet-character-mote--3"),
+      '<g class="pet-character-mote pet-character-mote--4"><path d="M140 118a6 6 0 0 1 10-5a7 7 0 0 1 13 3a5 5 0 0 1-1 10H143a5 5 0 0 1-3-8Z" fill="#fff" stroke="#d9cde6" stroke-width="1.4"/></g>'
+    ].join(""),
+    tail: '<path d="M58 92C44 82 29 88 31 103C32 115 44 121 53 113C45 112 41 104 47 98C50 104 56 104 61 100Z" fill="var(--pet-secondary)"/><path d="M39 98Q37 107 44 111" fill="none" stroke="#fff" stroke-width="2.4" opacity=".7"/>',
+    farWing: '<path d="M106 80C106 60 90 44 70 42Q68 52 76 56Q74 64 84 66Q84 74 94 74Q96 80 106 80Z" fill="var(--pet-secondary)"/><path d="M106 80C106 60 90 44 70 42Q68 52 76 56Q74 64 84 66Q84 74 94 74Q96 80 106 80Z" fill="#3b2a4a" stroke="none" opacity=".16"/>',
+    body: [
+      '<rect x="60" y="104" width="10" height="25" rx="5" fill="var(--pet-primary)"/><rect x="98" y="104" width="10" height="25" rx="5" fill="var(--pet-primary)"/>',
+      '<rect x="60" y="104" width="10" height="25" rx="5" fill="#3b2a4a" stroke="none" opacity=".1"/><rect x="98" y="104" width="10" height="25" rx="5" fill="#3b2a4a" stroke="none" opacity=".1"/>',
+      '<rect x="71" y="106" width="10" height="25" rx="5" fill="var(--pet-primary)"/><rect x="109" y="106" width="10" height="25" rx="5" fill="var(--pet-primary)"/>',
+      '<path d="M60 124h10v2a3 3 0 0 1-3 3h-4a3 3 0 0 1-3-3Z M98 124h10v2a3 3 0 0 1-3 3h-4a3 3 0 0 1-3-3Z M71 126h10v2a3 3 0 0 1-3 3h-4a3 3 0 0 1-3-3Z M109 126h10v2a3 3 0 0 1-3 3h-4a3 3 0 0 1-3-3Z" fill="var(--pet-secondary)"/>',
+      '<path d="M103 94C103 80 110 71 118 67L133 76C125 84 121 95 119 105Z" fill="var(--pet-primary)"/>',
+      '<ellipse cx="88" cy="98" rx="34" ry="21" fill="var(--pet-primary)"/>',
+      '<ellipse cx="92" cy="105" rx="20" ry="8" fill="#fff" stroke="none" opacity=".4"/>'
+    ].join(""),
+    head: [
+      '<path d="M114 42C101 46 97 60 101 70C95 77 97 87 104 91C106 81 110 75 115 71Z" fill="var(--pet-secondary)"/>',
+      '<g class="pet-character-ear"><path d="M115 45C111 33 117 26 124 29C127 35 127 40 125 46Z" fill="var(--pet-primary)"/><path d="M117.5 41C116.5 35 119.5 31.5 122 33C123.5 37 123 40 121.5 43Z" fill="' + BLUSH_COLOR + '" stroke="none"/></g>',
+      '<path d="M124 38C138 38 146 48 147 57C154 59 158 65 157 72C156 80 148 84 140 83C132 84 124 84 116 80C106 75 103 64 105 55C107 45 114 38 124 38Z" fill="var(--pet-primary)"/>',
+      '<path d="M119 39C125 32 137 33 139 43C133 40 130 44 128 48C126 42 122 42 119 39Z" fill="var(--pet-secondary)"/>',
+      '<ellipse cx="151" cy="69" rx="1.7" ry="1.3" fill="#8b6478" stroke="none"/>'
+    ].join(""),
+    eyes: Object.freeze([[132, 60]]),
+    cheeks: Object.freeze([[137, 72]]),
+    mouthClosed: '<path d="M144 77Q148 80 152 76" fill="none" stroke-width="2"/>',
+    mouthOpen: '<path d="M143 76Q148 87 153 75Z" fill="' + MOUTH_COLOR + '" stroke-width="1.8"/>',
+    nearWing: '<path d="M96 86C96 66 80 50 60 48Q58 58 66 62Q64 70 74 72Q74 80 84 80Q86 86 96 86Z" fill="var(--pet-secondary)"/><path d="M68 55Q80 62 89 76M78 53Q87 62 93 77" fill="none" stroke="#fff" stroke-width="2.6" opacity=".75"/>'
+  }),
+  phoenix: Object.freeze({
+    outline: "#8f4f55",
+    mouth: Object.freeze([142, 66]),
+    headTop: Object.freeze([116, 40]),
+    headAnchor: "translate(109 44) rotate(-14) scale(.58)",
+    neckAnchor: "translate(112 85)",
+    ambient: [
+      '<g class="pet-character-mote pet-character-mote--1"><circle cx="38" cy="112" r="3" fill="var(--pet-accent)" stroke="none"/></g>',
+      '<g class="pet-character-mote pet-character-mote--2"><circle cx="152" cy="104" r="2.4" fill="var(--pet-secondary)" stroke="none"/></g>',
+      '<g class="pet-character-mote pet-character-mote--3"><circle cx="150" cy="38" r="2.8" fill="var(--pet-accent)" stroke="none"/></g>',
+      sparkle(30, 46, 0.75, "var(--pet-accent)", "pet-character-mote pet-character-mote--4")
+    ].join(""),
+    tail: [
+      '<path d="M74 94C61 85 49 70 51 53C61 64 70 77 78 90Z" fill="var(--pet-secondary)"/>',
+      '<path d="M71 101C56 100 40 93 30 80C46 82 60 88 73 95Z" fill="var(--pet-accent)"/>',
+      '<path d="M72 108C58 113 42 113 31 105C45 102 59 100 72 102Z" fill="var(--pet-secondary)"/>',
+      '<path d="M56 62Q62 74 70 84M38 84Q52 90 64 94" fill="none" stroke="var(--pet-accent)" stroke-width="2.4" opacity=".9"/>'
+    ].join(""),
+    farWing: '<path d="M96 76C94 58 80 44 60 42Q60 52 68 56Q66 64 76 66Q78 74 88 76Z" fill="var(--pet-secondary)"/><path d="M96 76C94 58 80 44 60 42Q60 52 68 56Q66 64 76 66Q78 74 88 76Z" fill="#3b2020" stroke="none" opacity=".15"/>',
+    body: [
+      '<path d="M85 117L83 128M79 129H89M101 117L103 128M99 129H109" fill="none" stroke="#c9733f" stroke-width="3.6"/>',
+      '<ellipse cx="93" cy="96" rx="29" ry="26" fill="var(--pet-primary)"/>',
+      '<ellipse cx="101" cy="104" rx="16" ry="14" fill="var(--pet-accent)" stroke="none" opacity=".6"/>'
+    ].join(""),
+    head: [
+      '<g class="pet-character-crest"><path d="M103 48C95 42 93 34 97 27C101 35 107 38 109 44Z" fill="var(--pet-secondary)"/><path d="M109 45C103 33 107 23 113 18C113 28 119 31 119 41Z" fill="var(--pet-secondary)"/><path d="M117 43C117 31 125 25 131 25C127 33 129 39 125 45Z" fill="var(--pet-accent)"/></g>',
+      '<circle cx="117" cy="62" r="21" fill="var(--pet-primary)"/>'
+    ].join(""),
+    eyes: Object.freeze([[125, 58]]),
+    cheeks: Object.freeze([[126, 71]]),
+    mouthClosed: '<path d="M135 57L150 63L135 70Z" fill="var(--pet-accent)" stroke-width="2"/>',
+    mouthOpen: '<path d="M135 63L141 69L135 71Z" fill="' + MOUTH_COLOR + '" stroke="none"/><path d="M135 56L151 60L136 64Z M136 67L148 72L135 73Z" fill="var(--pet-accent)" stroke-width="1.8"/>',
+    nearWing: '<path d="M103 86C93 78 75 80 64 92C70 92 72 96 70 100C76 98 80 102 80 106C86 102 92 104 94 108C100 102 105 94 103 86Z" fill="var(--pet-secondary)"/><path d="M98 88Q84 88 74 96M99 94Q90 96 84 102" fill="none" stroke="var(--pet-accent)" stroke-width="2.4"/>'
+  }),
+  "nymph-kitten": Object.freeze({
+    outline: "#655478",
+    wingsBehind: true,
+    mouth: Object.freeze([90, 86]),
+    headTop: Object.freeze([90, 43]),
+    headAnchor: "translate(90 44) scale(.68)",
+    neckAnchor: "translate(90 95)",
+    ambient: [
+      '<g class="pet-character-mote pet-character-mote--1"><circle cx="34" cy="44" r="3" fill="var(--pet-accent)" stroke="none"/><circle cx="34" cy="44" r="6" fill="var(--pet-accent)" stroke="none" opacity=".3"/></g>',
+      '<g class="pet-character-mote pet-character-mote--2"><circle cx="148" cy="40" r="2.6" fill="var(--pet-accent)" stroke="none"/><circle cx="148" cy="40" r="5.5" fill="var(--pet-accent)" stroke="none" opacity=".3"/></g>',
+      '<g class="pet-character-mote pet-character-mote--3"><path d="M152 116c4-6 10-4 9 1c-1 4-6 5-9-1Z" fill="' + BLUSH_COLOR + '" stroke="none"/></g>',
+      sparkle(28, 112, 0.7, "#fff", "pet-character-mote pet-character-mote--4")
+    ].join(""),
+    tail: '<path d="M112 118C132 120 145 107 141 91C138 80 127 80 127 88C127 94 134 94 134 89" fill="none" stroke="var(--pet-secondary)" stroke-width="9"/><path d="M127 88C127 94 134 94 134 89" fill="none" stroke="var(--pet-accent)" stroke-width="9"/>',
+    farWing: '<path d="M74 92C60 76 40 68 33 80C28 93 50 101 74 98Z M74 102C62 106 49 117 56 124C64 129 73 117 77 106Z" fill="var(--pet-secondary)" fill-opacity=".55"/><path d="M40 80Q44 76 50 77M60 121Q59 116 63 113" fill="none" stroke="#fff" stroke-width="2.6" opacity=".85"/><path d="M46 85q8 6 18 8M62 120q4-6 10-10" fill="none" stroke="var(--pet-accent)" stroke-width="2.2"/>',
+    nearWing: '<path d="M106 92C120 76 140 68 147 80C152 93 130 101 106 98Z M106 102C118 106 131 117 124 124C116 129 107 117 103 106Z" fill="var(--pet-secondary)" fill-opacity=".55"/><path d="M140 80Q136 76 130 77M120 121Q121 116 117 113" fill="none" stroke="#fff" stroke-width="2.6" opacity=".85"/><path d="M134 85q-8 6-18 8M118 120q-4-6-10-10" fill="none" stroke="var(--pet-accent)" stroke-width="2.2"/>',
+    body: [
+      '<ellipse cx="90" cy="109" rx="25" ry="20" fill="var(--pet-primary)"/>',
+      '<ellipse cx="90" cy="114" rx="13" ry="10" fill="#fff" stroke="none" opacity=".35"/>',
+      '<ellipse cx="80" cy="127" rx="7.5" ry="5" fill="var(--pet-primary)"/><ellipse cx="100" cy="127" rx="7.5" ry="5" fill="var(--pet-primary)"/>',
+      '<path d="M77.5 127v2.4M80.5 127v2.8M83.5 127v2.4M97.5 127v2.4M100.5 127v2.8M103.5 127v2.4" fill="none" stroke-width="1.4"/>'
+    ].join(""),
+    head: [
+      '<g class="pet-character-ear pet-character-ear--left"><path d="M62 56C58 40 62 26 70 22C78 30 82 40 82 48Z" fill="var(--pet-primary)"/><path d="M66.5 49C64.5 40 66.5 32 70 29C74.5 35 76.5 41 76.5 46.5Z" fill="' + BLUSH_COLOR + '" stroke="none"/></g>',
+      '<g class="pet-character-ear pet-character-ear--right"><path d="M118 56C122 40 118 26 110 22C102 30 98 40 98 48Z" fill="var(--pet-primary)"/><path d="M113.5 49C115.5 40 113.5 32 110 29C105.5 35 103.5 41 103.5 46.5Z" fill="' + BLUSH_COLOR + '" stroke="none"/></g>',
+      '<ellipse cx="90" cy="70" rx="33" ry="27" fill="var(--pet-primary)"/>',
+      '<path d="M90 47L91.3 50.7L95 52L91.3 53.3L90 57L88.7 53.3L85 52L88.7 50.7Z" fill="var(--pet-accent)" stroke="none"/>',
+      '<path d="M88 79.5H92.5L90.2 82.5Z" fill="#d98eaa" stroke="none"/>',
+      '<path d="M62 80L49 77M62 84L49 87M118 80L131 77M118 84L131 87" fill="none" stroke-width="1.3" opacity=".55"/>'
+    ].join(""),
+    eyes: Object.freeze([[78, 70], [102, 70]]),
+    cheeks: Object.freeze([[67, 80], [113, 80]]),
+    mouthClosed: '<path d="M84 84Q87 88 90.2 84Q93.4 88 96.4 84" fill="none" stroke-width="1.8"/>',
+    mouthOpen: '<path d="M85 84Q90.2 95 95.4 84Z" fill="' + MOUTH_COLOR + '" stroke-width="1.6"/>'
+  })
+});
 
 const ACCESSORY_THEME_COLORS = Object.freeze({
   silver: "#d8cbe5",
@@ -73,19 +159,7 @@ const ACCESSORY_THEME_COLORS = Object.freeze({
   golden: "#e8c879"
 });
 
-const ACCESSORY_HEAD_ANCHORS = Object.freeze({
-  pegasus: "translate(134 31) scale(.68)",
-  phoenix: "translate(121 27) scale(.62)",
-  "nymph-kitten": "translate(96 27) scale(.68)"
-});
-
-const ACCESSORY_NECK_ANCHORS = Object.freeze({
-  pegasus: "translate(111 93)",
-  phoenix: "translate(105 96)",
-  "nymph-kitten": "translate(100 107)"
-});
-
-function createPetAccessoryMarkup(species, accessories) {
+function resolveAccessoryColors(accessories) {
   const selected = new Map();
   if (Array.isArray(accessories)) {
     for (const item of accessories) {
@@ -96,19 +170,86 @@ function createPetAccessoryMarkup(species, accessories) {
       selected.set(item.slot, color);
     }
   }
-  const headColor = selected.get("head");
-  const neckColor = selected.get("accessory");
-  if (!headColor && !neckColor) return "";
-  const head = headColor
-    ? '<g class="pet-character-accessory pet-character-accessory--head" data-pet-accessory="head" transform="' + ACCESSORY_HEAD_ANCHORS[species] + '" stroke="#8b7295" stroke-width="1.8" stroke-linejoin="round"><path d="M-17 7L-13-4L-5 2L0-10L6 2L14-4L18 7Z" fill="' + headColor + '"/><path d="M-17 8H18" fill="none" stroke="#8b7295" stroke-width="2.3"/><circle cx="0" cy="-4" r="2.4" fill="#fff8e8" stroke="none"/></g>'
-    : "";
-  const neck = neckColor
-    ? '<g class="pet-character-accessory pet-character-accessory--neck" data-pet-accessory="accessory" transform="' + ACCESSORY_NECK_ANCHORS[species] + '"><path d="M-10-5Q0 4 10-5" fill="none" stroke="' + neckColor + '" stroke-width="2.8" stroke-linecap="round"/><path d="M0 0L5 6L0 14L-5 6Z" fill="' + neckColor + '" stroke="#8b7295" stroke-width="1.5"/><circle cx="0" cy="5" r="1.5" fill="#fff8e8" stroke="none"/></g>'
-    : "";
-  return '<g class="pet-character-accessories">' + head + neck + '</g>';
+  return selected;
 }
 
-const VALID_REACTIONS = new Set(["feeding", "grooming", "play"]);
+/** Headwear rides inside the head group, so it tilts and bounces with the pet. */
+function createHeadAccessoryMarkup(art, color) {
+  if (!color) return "";
+  return '<g transform="' + art.headAnchor + '"><g class="pet-character-accessory pet-character-accessory--head" data-pet-accessory="head" stroke="#8b7295" stroke-width="1.8" stroke-linejoin="round"><path d="M-17 7L-13-4L-5 2L0-10L6 2L14-4L18 7Z" fill="' + color + '"/><path d="M-17 8H18" fill="none" stroke="#8b7295" stroke-width="2.3"/><circle cx="0" cy="-4" r="2.4" fill="#fff8e8" stroke="none"/></g></g>';
+}
+
+function createNeckAccessoryMarkup(art, color) {
+  if (!color) return "";
+  return '<g transform="' + art.neckAnchor + '"><g class="pet-character-accessory pet-character-accessory--neck" data-pet-accessory="accessory"><path d="M-10-5Q0 4 10-5" fill="none" stroke="' + color + '" stroke-width="2.8" stroke-linecap="round"/><path d="M0 0L5 6L0 14L-5 6Z" fill="' + color + '" stroke="#8b7295" stroke-width="1.5"/><circle cx="0" cy="5" r="1.5" fill="#fff8e8" stroke="none"/></g></g>';
+}
+
+/**
+ * One-shot effects for each reaction, placed around the species' mouth and head.
+ * Every piece is hidden unless its reaction is playing.
+ */
+function createEffectsMarkup(art) {
+  const [mouthX, mouthY] = art.mouth;
+  const [topX, topY] = art.headTop;
+  const feeding = [
+    '<g class="pet-character-fx pet-character-treat"><g transform="translate(' + mouthX + " " + (mouthY - 2) + ')"><circle r="6.5" fill="#f2c27b" stroke="#b9824a" stroke-width="1.5"/><circle cx="-2.2" cy="-1.5" r="1.2" fill="#8a5a3a"/><circle cx="2.4" cy="1.2" r="1.2" fill="#8a5a3a"/><circle cx="-.4" cy="3" r="1" fill="#8a5a3a"/></g></g>',
+    heart(topX + 16, topY + 2, 1.15, "pet-character-fx pet-character-fx--rise pet-character-fx--1"),
+    heart(topX - 4, topY - 4, 0.85, "pet-character-fx pet-character-fx--rise pet-character-fx--2"),
+    heart(topX + 30, topY + 14, 0.7, "pet-character-fx pet-character-fx--rise pet-character-fx--3")
+  ].join("");
+  const grooming = [
+    '<g class="pet-character-fx pet-character-brush"><g transform="translate(' + (topX - 18) + " " + (topY + 30) + ') rotate(-25)"><rect x="-3" y="0" width="6" height="18" rx="3" fill="#c8a8de" stroke="#8b7295" stroke-width="1.4"/><rect x="-9" y="-9" width="18" height="10" rx="4" fill="#f7eefc" stroke="#8b7295" stroke-width="1.4"/><path d="M-6-9v-4M-2-9v-4.5M2-9v-4.5M6-9v-4" stroke="#8b7295" stroke-width="1.3" stroke-linecap="round"/></g></g>',
+    sparkle(topX + 22, topY - 4, 1.2, "#f4d57e", "pet-character-fx pet-character-fx--twinkle pet-character-fx--1"),
+    sparkle(topX - 30, topY + 20, 1, "#f4d57e", "pet-character-fx pet-character-fx--twinkle pet-character-fx--2"),
+    sparkle(topX + 30, topY + 50, 0.85, "#fff", "pet-character-fx pet-character-fx--twinkle pet-character-fx--3"),
+    sparkle(topX - 52, topY + 62, 0.9, "#f4d57e", "pet-character-fx pet-character-fx--twinkle pet-character-fx--4")
+  ].join("");
+  const confetti = [
+    ["#ee8fa8", -46, 54], ["#f4d57e", 40, 50], ["#9cc4a2", -30, 14], ["#8fbfe0", 34, 6], ["#c8a8de", 6, -8]
+  ].map(([color, dx, dy], index) => '<g class="pet-character-fx pet-character-confetti pet-character-fx--' + (index + 1) + '" style="--fx-x:' + -dx + "px;--fx-y:" + -dy + 'px"><rect x="' + (90 + dx) + '" y="' + (70 + dy) + '" width="5" height="8" rx="1.5" fill="' + color + '" stroke="none"/></g>').join("");
+  const play = [
+    '<g class="pet-character-fx pet-character-ribbon"><path d="M21 112Q2 78 32 67Q53 58 58 83Q61 102 40 99Q29 98 32 86" fill="none" stroke="#df8fb5" stroke-width="4" stroke-linecap="round"/><path d="M21 112q-11-8-16 0q7 12 16 0q9 12 16 0q-6-9-16 0Z" fill="#df8fb5" stroke="#b96e9c" stroke-width="1.5"/></g>',
+    confetti
+  ].join("");
+  const pat = [
+    heart(topX + 18, topY - 2, 1.3, "pet-character-fx pet-character-fx--rise pet-character-fx--1"),
+    sparkle(topX - 16, topY - 2, 0.9, "#f4d57e", "pet-character-fx pet-character-fx--twinkle pet-character-fx--2"),
+    heart(topX - 26, topY + 16, 0.8, "pet-character-fx pet-character-fx--rise pet-character-fx--3")
+  ].join("");
+  return '<g class="pet-character-effect pet-character-effect--feeding">' + feeding + '</g>'
+    + '<g class="pet-character-effect pet-character-effect--grooming">' + grooming + '</g>'
+    + '<g class="pet-character-effect pet-character-effect--play">' + play + '</g>'
+    + '<g class="pet-character-effect pet-character-effect--pat">' + pat + '</g>';
+}
+
+function createRigMarkup(art, accessoryColors) {
+  const face = [
+    '<g class="pet-character-face">',
+    '<g class="pet-character-eyes-open">', eyePair(art.eyes), '</g>',
+    '<g class="pet-character-eyes-happy" fill="none" stroke="', EYE_COLOR, '" stroke-width="2.8">', happyEyes(art.eyes), '</g>',
+    cheeks(art.cheeks),
+    '<g class="pet-character-mouth-closed">', art.mouthClosed, '</g>',
+    '<g class="pet-character-mouth-open">', art.mouthOpen, '</g>',
+    '</g>'
+  ].join("");
+  const farWing = '<g class="pet-character-wing pet-character-wing--far">' + art.farWing + '</g>';
+  const nearWing = '<g class="pet-character-wing pet-character-wing--near">' + art.nearWing + '</g>';
+  return [
+    '<g class="pet-character-rig" stroke="', art.outline, '" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">',
+    '<g class="pet-character-tail">', art.tail, '</g>',
+    farWing,
+    art.wingsBehind ? nearWing : "",
+    '<g class="pet-character-body">',
+    art.body,
+    '<g class="pet-character-head">', art.head, face, createHeadAccessoryMarkup(art, accessoryColors.get("head")), '</g>',
+    createNeckAccessoryMarkup(art, accessoryColors.get("accessory")),
+    '</g>',
+    art.wingsBehind ? "" : nearWing,
+    '</g>'
+  ].join("");
+}
+
+const VALID_REACTIONS = new Set(["feeding", "grooming", "play", "pat"]);
 const isHexColor = (value) => typeof value === "string" && /^#[0-9a-f]{6}$/i.test(value);
 
 function resolvePalette(species, palette = {}) {
@@ -128,23 +269,31 @@ export function createPetCharacterMarkup({ species, palette, reaction = "idle", 
   if (!Object.hasOwn(SPECIES_ART, species)) {
     throw new TypeError("Pet character species is not supported: " + String(species));
   }
+  const art = SPECIES_ART[species];
   const colors = resolvePalette(species, palette);
   const activeReaction = VALID_REACTIONS.has(reaction) ? reaction : "idle";
-  const effects = [
-    '<g class="pet-character-effect pet-character-effect--feeding"><path d="M145 33c-8-10-20 1-12 10l12 12 12-12c8-9-4-20-12-10Z" fill="#ee8fa8" stroke="#b96b8a" stroke-width="2"/><path d="M141 36q4 4 6 8" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"/></g>',
-    '<g class="pet-character-effect pet-character-effect--grooming"><path d="M145 22l4 9 10 1-8 6 2 10-8-5-9 5 3-10-8-6 10-1Z M42 40l3 6 7 1-6 4 1 7-5-4-6 4 1-7-6-4 7-1Z" fill="#f4d57e"/><circle cx="150" cy="66" r="3" fill="#fff" stroke="#d5b3e8" stroke-width="2"/><circle cx="39" cy="76" r="3" fill="#fff" stroke="#d5b3e8" stroke-width="2"/></g>',
-    '<g class="pet-character-effect pet-character-effect--play"><path d="M21 112 Q2 78 32 67 Q53 58 58 83 Q61 102 40 99 Q29 98 32 86" fill="none" stroke="#df8fb5" stroke-width="4" stroke-linecap="round"/><path d="M21 112q-11-8-16 0q7 12 16 0q9 12 16 0q-6-9-16 0Z" fill="#df8fb5" stroke="#b96e9c" stroke-width="1.5"/><path d="M153 110l3 6 7 1-6 4 1 7-5-4-6 4 1-7-6-4 7-1Z" fill="#f0d17e"/></g>'
-  ].join("");
   return [
     '<svg class="pet-character-art pet-character-art--', species, '" viewBox="0 0 180 150" data-reaction="', activeReaction, '" style="--pet-primary:', colors.primaryColor, ';--pet-secondary:', colors.secondaryColor, ';--pet-accent:', colors.accentColor, '" aria-hidden="true" focusable="false">',
-    '<ellipse cx="91" cy="137" rx="43" ry="6" fill="#76627f" opacity=".12"/>',
-    SPECIES_ART[species],
-    createPetAccessoryMarkup(species, accessories),
-    effects,
+    '<ellipse class="pet-character-shadow" cx="90" cy="134" rx="42" ry="6" fill="#76627f" opacity=".14"/>',
+    '<g class="pet-character-ambient">', art.ambient, '</g>',
+    createRigMarkup(art, resolveAccessoryColors(accessories)),
+    '<g class="pet-character-effects">', createEffectsMarkup(art), '</g>',
     '</svg>'
   ].join("");
 }
 
+const GREETINGS = Object.freeze([
+  "wiggles with a happy giggle!",
+  "does a bouncy little hop!",
+  "nuzzles your hand. Hello, friend!",
+  "sparkles with joy!"
+]);
+
+/** Status text for saying hi to a companion. It cycles through the greetings so repeated taps feel fresh. */
+export function describePetGreeting(petTitle, greetingCount = 0) {
+  const index = Number.isSafeInteger(greetingCount) && greetingCount >= 0 ? greetingCount % GREETINGS.length : 0;
+  return String(petTitle) + " " + GREETINGS[index];
+}
 
 /**
  * Resolve a saved pet appearance into the exact colors and SVG used by the UI.

@@ -30,7 +30,8 @@ Each chapter unlocks after the one before it, and its two quests unlock with it.
 - **Forgiving progress.** There is no failing. Activities can be skipped, a chapter can be left at any point and
   resumed, and replays only ever improve a personal best. Each keepsake is earned once.
 - **Companions.** Pegasus starts the journey. Phoenix joins after Chapter 2 and Nymph Kitten after Chapter 5. Each
-  has its own looks, care progress and ability. Care is optional and never decays.
+  has its own looks, care progress and ability. Care is optional and never decays. The animated pets breathe, blink,
+  flutter and wag; they chomp a treat, wiggle under the brush and flip for the ribbon, and tapping one says hi.
 - **Gymnastics studio.** Trace a ribbon path, then tap along to the beat. There are four routines: the Starlight
   Ribbon Waltz from the start, then Apollo's Lyre Arcs, the Balance Beam Zigzag and Poseidon's Tidal Spiral after
   Chapters 2, 4 and 8.
@@ -95,6 +96,7 @@ tests but still awaits desktop-browser or learner verification.
 - [~] STEP-33 — Chapter 2 side quests: The Fraction Family Outlier mastery extension and Fractions in the Celestial Amphitheater story application; independent tiered generators, accessible fraction-bar models, Professor Hoot hints, Chapter 2 unlock gating, saved completion/replay records, and once-only rewards implemented; live browser/learner validation pending
 - [~] STEP-42 — Quest Board & Stars: all ten chapters and twenty optional quests appear with unlock/completion status, replay controls, skill mastery records, three-star personal-best scores, and lifetime-best preservation; regression tests cover replay improvements, save restoration, and once-only rewards; live browser/learner validation pending
 - [~] STEP-49 — Review and play-experience pass: answer feedback and learning-evidence fixes, mistake-based distractors, chapter-unlocked companions and gymnastics routines, a fix for replays locking later chapters, a live hub and completion screen, a keepsake shelf, and a larger wardrobe shop; automated tests and Chromium browser QA pass; Chrome/Edge and learner playtests pending
+- [~] STEP-50 — Playful companions: redrawn Pegasus, Phoenix and Nymph Kitten with expressive faces, idle life, a reaction for each care moment, a Say hi greeting and hub tricks; worn adornments move with the pet; reduced motion keeps still pictures; automated tests and Chromium browser QA pass; human visual review pending
 
 ## Source layout
 

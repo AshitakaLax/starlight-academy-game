@@ -12,7 +12,7 @@ import { gameConfig } from "../config/gameConfig.js";
 import { renderColoringCanvas } from "../gameplay/coloring/renderColoringCanvas.js";
 import { createAcademyScene } from "../rendering/scenes/createAcademyScene.js";
 import { isRoutineUnlocked } from "../gameplay/gymnastics/gymnasticsCatalog.js";
-import { createPetCharacterPresentation } from "./petCharacter.js";
+import { createPetCharacterPresentation, describePetGreeting } from "./petCharacter.js";
 import {
   describeCompanionUnlock, describeIncorrectAnswer, describeNewCompanions, describeNextChapterAction,
   describeQuestionSolved, describeRewardGrant, describeRunSummary, describeStars, describeUnlockRequirement
@@ -530,6 +530,7 @@ export function createAcademyShell({
   let selectedStamp = null;
   let activePointerId = null;
   let coloringStatusMessage = "Your design saves automatically as you paint.";
+  let petGreetingCount = 0;
   let activeChapterSession = null;
   let activeChapterId = null;
   let activeChapterReturnDock = null;
@@ -622,6 +623,26 @@ export function createAcademyShell({
     academyCompanion.hidden = false;
   }
 
+  /** Return keyboard focus to the same pet control after the collection is rebuilt. */
+  function focusPetControl(target) {
+    if (!target) return;
+    for (const control of panel.petCollectionGrid.querySelectorAll("[data-pet-action]")) {
+      if (control.dataset.petAction === target.action
+          && control.dataset.petId === target.petId
+          && (control.dataset.careType ?? null) === (target.careType ?? null)
+          && !control.disabled) {
+        control.focus?.();
+        return;
+      }
+    }
+  }
+
+  function describePetControl(control) {
+    return control
+      ? { action: control.dataset.petAction, petId: control.dataset.petId, careType: control.dataset.careType ?? null }
+      : null;
+  }
+
   function renderPetCollection(statusMessage = null, reaction = null) {
     if (!petCollectionService) {
       panel.petCollectionGrid.replaceChildren();
@@ -644,15 +665,28 @@ export function createAcademyShell({
         reaction?.petId === pet.id ? reaction.careType : "idle",
         pet.active ? getCompanionAccessories() : []
       );
-      const character = documentRef.createElement("div");
+      // A met companion can be greeted by tapping it; a friend not met yet is only a picture.
+      const character = documentRef.createElement(pet.unlocked ? "button" : "div");
       character.className = "pet-character-stage";
       character.dataset.species = presentation.species;
       character.dataset.paletteId = presentation.paletteId;
       character.style.setProperty("--pet-primary", presentation.palette.primaryColor);
       character.style.setProperty("--pet-secondary", presentation.palette.secondaryColor);
       character.style.setProperty("--pet-accent", presentation.palette.accentColor);
-      character.setAttribute("aria-hidden", "true");
       character.innerHTML = presentation.markup;
+      if (pet.unlocked) {
+        character.type = "button";
+        character.dataset.petAction = "pat";
+        character.dataset.petId = pet.id;
+        character.setAttribute("aria-label", "Say hi to " + pet.title);
+        const hint = documentRef.createElement("span");
+        hint.className = "pet-pat-hint";
+        hint.setAttribute("aria-hidden", "true");
+        hint.textContent = "Say hi";
+        character.append(hint);
+      } else {
+        character.setAttribute("aria-hidden", "true");
+      }
       const title = documentRef.createElement("h3");
       title.textContent = pet.title;
       const description = documentRef.createElement("p");
@@ -753,10 +787,19 @@ export function createAcademyShell({
     const control = event.target?.closest?.("[data-pet-action]");
     if (!control || !root.contains(control) || !petCollectionService
         || control.dataset.petAction === "appearance") return false;
+    const focusTarget = describePetControl(control);
     try {
-      if (control.dataset.petAction === "select") {
+      if (control.dataset.petAction === "pat") {
+        // Saying hi is a moment of fun only: it changes no care, friendship or reward progress.
+        const pet = petCollectionService.getPet(control.dataset.petId);
+        if (pet?.unlocked !== true) return true;
+        const message = describePetGreeting(pet.definition.title, petGreetingCount);
+        petGreetingCount += 1;
+        renderPetCollection(message, { petId: control.dataset.petId, careType: "pat" });
+      } else if (control.dataset.petAction === "select") {
         petCollectionService.selectActivePet(control.dataset.petId);
         renderPetCollection("Your companion is ready for an adventure!");
+        focusTarget.action = "pat";
       } else if (control.dataset.petAction === "care") {
         const result = petCollectionService.performCare(control.dataset.petId, control.dataset.careType);
         const pet = petCollectionService.getPet(control.dataset.petId);
@@ -782,6 +825,7 @@ export function createAcademyShell({
     } catch (error) {
       renderPetCollection(error?.message || "That companion could not be cared for.");
     }
+    focusPetControl(focusTarget);
     return true;
   }
 
@@ -3202,12 +3246,14 @@ export function createAcademyShell({
   function handleChange(event) {
     const petAppearance = event.target?.closest?.('[data-pet-action="appearance"]');
     if (petAppearance && root.contains(petAppearance) && petCollectionService) {
+      const focusTarget = describePetControl(petAppearance);
       try {
         petCollectionService.setAppearancePalette(petAppearance.dataset.petId, petAppearance.value);
         renderPetCollection("A fresh look! Your companion's appearance has been saved.");
       } catch (error) {
         renderPetCollection(error?.message || "That appearance could not be saved.");
       }
+      focusPetControl(focusTarget);
       return;
     }
     const templateSelect = event.target?.closest?.("[data-coloring-template]");

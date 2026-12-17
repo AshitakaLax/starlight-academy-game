@@ -190,11 +190,20 @@ def main() -> None:
         ).first.evaluate("(element) => getComputedStyle(element).fill")
         require(rendered_primary == "rgb(217, 213, 242)",
                 "The Pegasus artwork did not repaint with its Twilight palette.")
+        say_hi = page.get_by_role("button", name="Say hi to Pegasus")
+        require(say_hi.count() == 1, "The active companion has no Say hi button.")
+        say_hi.click(timeout=5_000)
+        page.wait_for_timeout(150)
+        require("Pegasus" in page.locator("[data-pet-collection-status]").inner_text()
+                and pegasus_character.locator(".pet-character-art").get_attribute("data-reaction") == "pat",
+                "Saying hi did not greet the companion with its reaction.")
         click_button(page, "Give a treat")
         pet_text = page.locator("body").inner_text()
         require("Treat feeding · 25%" in pet_text
                 and "Friendship 5 · Care moments 1" in pet_text,
-                "Companion care did not update care and friendship progress.")
+                "Companion care did not update care and friendship progress, or saying hi changed it.")
+        require(page.evaluate("() => document.activeElement?.dataset?.careType") == "feeding",
+                "Keyboard focus did not stay on the care button after the collection refreshed.")
 
         click_button(page, "Wardrobe")
         require("Comet Dance Dress" in page.locator("body").inner_text(),
@@ -359,6 +368,7 @@ def main() -> None:
             "quests_registered": 20,
             "chapter_1_completed": True,
             "hint_stage_rendered": 1,
+            "pet_greeting": True,
             "pet_care_restored": True,
             "hero_companion_restored": True,
             "wardrobe_purchase_restored": True,
