@@ -299,9 +299,15 @@ button:disabled { cursor: not-allowed; opacity: .55; }
 .wardrobe-item-card[data-item-theme="comet"] .wardrobe-item-symbol { color: #83548e; background: #f6ebfa; }
 .wardrobe-item-card[data-item-theme="cloud"] .wardrobe-item-symbol { color: #647c9d; background: #eef4fb; }
 .wardrobe-item-card[data-item-theme="sparkle"] .wardrobe-item-symbol, .wardrobe-item-card[data-item-theme="moonbeam"] .wardrobe-item-symbol { color: #966f46; background: #fbf3e7; }
+.wardrobe-item-card[data-item-theme="forest"] .wardrobe-item-symbol { color: #4f7a5c; background: #edf6ef; }
+.wardrobe-item-card[data-item-theme="ocean"] .wardrobe-item-symbol { color: #3f6f93; background: #eaf3fa; }
+.wardrobe-item-card[data-item-theme="sunrise"] .wardrobe-item-symbol { color: #b0603a; background: #fdf0e6; }
+.wardrobe-item-card[data-item-theme="rose"] .wardrobe-item-symbol { color: #a24f75; background: #fcecf3; }
+.wardrobe-item-card[data-item-theme="golden"] .wardrobe-item-symbol { color: #94702a; background: #fbf4df; }
 .wardrobe-item-card h4 { margin: 0; color: #584568; font-size: .77rem; }
 .wardrobe-item-card p { min-height: 38px; margin: 0; color: #897d90; font-size: .65rem; line-height: 1.45; }
 .wardrobe-item-card button { width: 100%; margin-top: 3px; }
+.wardrobe-item-shortfall { color: #8a7a96; font-size: .6rem; font-weight: 700; }
 .wardrobe-item-card[data-item-state="equipped"] { border-color: #cbb8dd; background: #fdfbff; }
 .wardrobe-status { margin: 0; padding: 10px 13px; border-radius: 10px; color: #715a81; background: #f7f2fb; font-size: .7rem; line-height: 1.45; }
 .academy-hero[hidden], .quick-paths[hidden], .wardrobe-panel[hidden] { display: none !important; }

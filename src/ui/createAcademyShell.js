@@ -826,7 +826,15 @@ export function createAcademyShell({
     panel.wardrobeEquipped.replaceChildren(fragment);
 
     const inventoryFragment = documentRef.createDocumentFragment();
-    for (const item of preview.inventory) {
+    const slotOrder = ["head", "outfit", "footwear", "accessory"];
+    const acquisitionOrder = (item) => item.owned ? 0 : item.acquisition.type === "purchase" ? 1 : 2;
+    const sortedInventory = [...preview.inventory].sort((left, right) =>
+      slotOrder.indexOf(left.slot) - slotOrder.indexOf(right.slot)
+      || acquisitionOrder(left) - acquisitionOrder(right)
+      || (left.acquisition.priceStarGems ?? 0) - (right.acquisition.priceStarGems ?? 0)
+      || left.title.localeCompare(right.title));
+    const starGems = selectEconomy(store.getState()).starGems;
+    for (const item of sortedInventory) {
       const card = documentRef.createElement("article");
       card.className = "wardrobe-item-card";
       card.dataset.itemState = item.status;
@@ -861,13 +869,19 @@ export function createAcademyShell({
         action.dataset.itemId = item.id;
         action.disabled = !item.available;
         action.textContent = "Buy · " + item.acquisition.priceStarGems + " Star Gems";
+        if (!item.available) {
+          const shortfall = documentRef.createElement("small");
+          shortfall.className = "wardrobe-item-shortfall";
+          shortfall.textContent = (item.acquisition.priceStarGems - starGems) + " more Star Gems needed";
+          card.append(shortfall);
+        }
       } else {
         action.className = "wardrobe-secondary-action";
         action.disabled = true;
         const sourceId = item.acquisition.sourceId ?? "";
-        const sourceName = item.acquisition.type === "chapter"
-          ? sourceId.replace(/^chapter-/, "Chapter ")
-          : sourceId.replace(/^quest-/, "Quest ");
+        const sourceNumber = Number(sourceId.slice(-2));
+        const sourceName = (item.acquisition.type === "chapter" ? "Chapter " : "optional quest ")
+          + (Number.isInteger(sourceNumber) ? sourceNumber : sourceId);
         action.textContent = "Earn in " + sourceName;
       }
       card.append(action);

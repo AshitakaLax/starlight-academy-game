@@ -65,7 +65,12 @@ const ACCESSORY_THEME_COLORS = Object.freeze({
   lavender: "#c8a8de",
   moonlight: "#d7d1f2",
   starlight: "#f0c979",
-  moonbeam: "#df9cbd"
+  moonbeam: "#df9cbd",
+  forest: "#9cc4a2",
+  ocean: "#8fbfe0",
+  sunrise: "#f4b37a",
+  rose: "#e79bbb",
+  golden: "#e8c879"
 });
 
 const ACCESSORY_HEAD_ANCHORS = Object.freeze({
