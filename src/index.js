@@ -22,6 +22,7 @@ export { skillDefinitions, skillRegistry, getSkillDefinition } from "./systems/c
 export { createActivityDefinition, createActivityRegistry, validateActivityDefinition } from "./systems/curriculum/activityDefinitions.js";
 export { createSeededRandom, createQuestionGeneratorRegistry, generateQuestion } from "./systems/curriculum/questionGenerators.js";
 export { checkActivityAnswer } from "./systems/curriculum/answerRules.js";
+export { createQuestionAttempt, pickFreshQuestion, questionContentKey } from "./systems/curriculum/questionAttempt.js";
 export { createInitialCurriculumProgress, curriculumActionDefinitions, selectSkillProgress, selectCurriculumEvidence } from "./systems/curriculum/curriculumProgress.js";
 export { createLowPressureOnboardingProfile, evaluateAdaptiveTier, selectSkillTier, selectSupportedSkillTier } from "./systems/curriculum/adaptiveDifficulty.js";
 export { createHintDefinition, createProfessorHootDemonstration, validateHintDefinition } from "./systems/hints/hintDefinitions.js";
@@ -58,10 +59,11 @@ export { createGymnasticsActionDefinitions } from "./gameplay/gymnastics/gymnast
 export { createGymnasticsService } from "./gameplay/gymnastics/createGymnasticsService.js";
 
 export { createChapterCatalog, createChapterDefinition, validateChapterDefinition } from "./gameplay/chapter-runtime/chapterCatalog.js";
-export { createInitialChapterRuntimeState, selectChapterRuntimeProgress } from "./gameplay/chapter-runtime/chapterRuntimeState.js";
+export { createInitialChapterRuntimeState, hasCompletedChapter, selectChapterRuntimeProgress } from "./gameplay/chapter-runtime/chapterRuntimeState.js";
 export { createChapterRuntimeActionDefinitions } from "./gameplay/chapter-runtime/chapterRuntimeActions.js";
 export { createChapterRuntimeService } from "./gameplay/chapter-runtime/createChapterRuntimeService.js";
 export { buildQuestBoardSnapshot } from "./gameplay/chapter-runtime/questBoard.js";
+export { buildAcademyJourney } from "./gameplay/chapter-runtime/academyJourney.js";
 export { createChapterRunRecord, compareChapterRunQuality } from "./gameplay/chapter-runtime/chapterRuntimeState.js";
 
 export { chapterOneActivityDefinitions, chapterOneHintDefinitions, chapterOneReward, chapterOneDefinition } from "./chapters/chapterOne.js";

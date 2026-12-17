@@ -1,8 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
-  describeIncorrectAnswer, describeQuestionSolved, describeRewardGrant, describeRunSummary,
-  describeStars, describeUnlockRequirement
+  describeCompanionUnlock, describeIncorrectAnswer, describeNewCompanions, describeNextChapterAction,
+  describeQuestionSolved, describeRewardGrant, describeRunSummary, describeStars, describeUnlockRequirement
 } from "../src/ui/chapterMessages.js";
 
 test("progress after a correct answer uses the activity's own words or a plain default", () => {
@@ -41,4 +41,21 @@ test("star ratings and run summaries read correctly in the singular and plural",
     "4 activities completed · 1 skipped activity · 80% this run · 1 new reward");
   assert.equal(describeRunSummary({ completed: 1, skipped: 0, scorePercent: 100, newRewardCount: 0 }),
     "1 activity completed · 100% this run");
+});
+
+test("companion wording names the chapter that brings a friend and announces new arrivals", () => {
+  assert.equal(describeCompanionUnlock("chapter-02"), "Joins you after Chapter 2");
+  assert.equal(describeCompanionUnlock(null), "A new friend to discover");
+  assert.equal(describeNewCompanions([]), "");
+  assert.equal(describeNewCompanions(["Phoenix"]), "Phoenix has joined your companions! Visit Pets to say hello.");
+  assert.equal(describeNewCompanions(["Phoenix", "Nymph Kitten"]),
+    "Phoenix and Nymph Kitten have joined your companions! Visit Pets to say hello.");
+});
+
+test("the next-chapter button starts a new chapter or continues a saved one", () => {
+  assert.equal(describeNextChapterAction({ id: "chapter-03", title: "The Fraction Feast", status: "available" }),
+    "Start Chapter 3: The Fraction Feast");
+  assert.equal(describeNextChapterAction({ id: "chapter-04", title: "Tidal Patterns", status: "in-progress" }),
+    "Continue Chapter 4: Tidal Patterns");
+  assert.equal(describeNextChapterAction(null), "");
 });

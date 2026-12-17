@@ -66,3 +66,32 @@ export function describeRunSummary({ completed, skipped, scorePercent, newReward
   return parts.join(" · ");
 }
 
+
+function chapterNumber(chapterId) {
+  return typeof chapterId === "string" && /^chapter-\d{2}$/.test(chapterId) ? Number(chapterId.slice(-2)) : null;
+}
+
+/** The line on a locked companion's card, naming the chapter that brings it. */
+export function describeCompanionUnlock(unlockChapterId) {
+  const number = chapterNumber(unlockChapterId);
+  return number === null ? "A new friend to discover" : "Joins you after Chapter " + number;
+}
+
+/** Announces companions that a completion has just unlocked; empty when there are none. */
+export function describeNewCompanions(titles) {
+  const names = (Array.isArray(titles) ? titles : []).filter((title) => typeof title === "string" && title.trim());
+  if (names.length === 0) return "";
+  const list = names.length === 1 ? names[0] : names.slice(0, -1).join(", ") + " and " + names.at(-1);
+  return list + (names.length === 1 ? " has" : " have") + " joined your companions! Visit Pets to say hello.";
+}
+
+/**
+ * The label for the button that starts the next chapter, e.g. "Start Chapter 3: The Fraction Feast".
+ * A chapter with saved progress is continued rather than started.
+ */
+export function describeNextChapterAction(nextChapter) {
+  if (!nextChapter || typeof nextChapter.title !== "string") return "";
+  const verb = nextChapter.status === "in-progress" ? "Continue" : "Start";
+  const number = chapterNumber(nextChapter.id);
+  return verb + (number === null ? "" : " Chapter " + number) + ": " + nextChapter.title;
+}
