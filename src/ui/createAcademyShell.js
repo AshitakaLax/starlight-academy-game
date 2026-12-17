@@ -1,15 +1,22 @@
 import { selectUiPreferences } from "./uiPreferences.js";
 import { selectAudioSettings } from "../systems/audio/audioSettings.js";
 import { selectNarrationSettings } from "../systems/narration/narrationSettings.js";
-import { checkActivityAnswer } from "../systems/curriculum/answerRules.js";
+import { createQuestionAttempt, pickFreshQuestion, questionContentKey } from "../systems/curriculum/questionAttempt.js";
 import { selectSupportedSkillTier } from "../systems/curriculum/adaptiveDifficulty.js";
 import { createChapterInputController } from "../gameplay/chapter-runtime/chapterInput.js";
 import { selectEconomy } from "../systems/economy/economyState.js";
 import { buildQuestBoardSnapshot } from "../gameplay/chapter-runtime/questBoard.js";
+import { buildAcademyJourney } from "../gameplay/chapter-runtime/academyJourney.js";
+import { hasCompletedChapter } from "../gameplay/chapter-runtime/chapterRuntimeState.js";
 import { gameConfig } from "../config/gameConfig.js";
 import { renderColoringCanvas } from "../gameplay/coloring/renderColoringCanvas.js";
 import { createAcademyScene } from "../rendering/scenes/createAcademyScene.js";
-import { createPetCharacterPresentation } from "./petCharacter.js";
+import { isRoutineUnlocked } from "../gameplay/gymnastics/gymnasticsCatalog.js";
+import { createPetCharacterPresentation, describePetGreeting } from "./petCharacter.js";
+import {
+  describeCompanionUnlock, describeIncorrectAnswer, describeNewCompanions, describeNextChapterAction,
+  describeQuestionSolved, describeRewardGrant, describeRunSummary, describeStars, describeUnlockRequirement
+} from "./chapterMessages.js";
 
 const DESTINATIONS = Object.freeze({
   chapters: Object.freeze({
@@ -17,31 +24,31 @@ const DESTINATIONS = Object.freeze({
     title: "A world of wonder is waiting.",
     description: "Explore ten magical chapters filled with curious discoveries, creative challenges, and room to grow at your own pace.",
     heroTitle: "Every great adventure begins with a little wonder.",
-    heroDescription: "Your chapter path is taking shape. Each adventure will bring a new story, a fresh idea to explore, and a chance to let your talents shine.",
+    heroDescription: "Ten chapters, each with a new story, a fresh idea to explore, and a chance to let your talents shine.",
     button: "Explore the chapter path"
   }),
   gymnastics: Object.freeze({
     kicker: "MOVEMENT & MUSIC",
     title: "Find your rhythm. Make it shine.",
-    description: "A playful studio for movement, timing, and graceful tracing is part of the academy adventure.",
+    description: "Trace graceful movement paths, then tap along to the music. Every routine celebrates your progress.",
     heroTitle: "Move to the beat of your own magic.",
-    heroDescription: "The gymnastics studio will pair visual movement paths with musical beats. Practice, keep going, and celebrate your progress.",
+    heroDescription: "The gymnastics studio pairs visual movement paths with musical beats. Practice, keep going, and celebrate your progress.",
     button: "Return to the chapter path"
   }),
   pets: Object.freeze({
     kicker: "MAGICAL COMPANIONS",
     title: "A little friendship goes a long way.",
     description: "Meet three extraordinary companions, each with its own personality, progress, and special spark.",
-    heroTitle: "Your magical companions are on their way.",
-    heroDescription: "The academy is preparing a Pegasus, a Phoenix, and a Nymph Kitten. Caring for a companion will always be optional and full of positive moments.",
+    heroTitle: "Your magical companions are waiting to meet you.",
+    heroDescription: "Pegasus starts the journey with you; Phoenix and Nymph Kitten join as you complete chapters. Caring for a companion is always optional and full of positive moments.",
     button: "Return to the chapter path"
   }),
   wardrobe: Object.freeze({
     kicker: "YOUR CREATIVE STUDIO",
     title: "Dream up a look that feels like you.",
-    description: "A place for color, personal style, and creative touches is waiting in the academy.",
+    description: "Choose outfits, color your own designs, and show off the pieces you earn on your adventures.",
     heroTitle: "Make something wonderfully yours.",
-    heroDescription: "The wardrobe studio will bring together outfit choices and creative customization, with special pieces to discover along your journey.",
+    heroDescription: "The wardrobe studio brings together outfit choices and creative customization, with special pieces to discover along your journey.",
     button: "Return to the chapter path"
   }),
   quests: Object.freeze({
@@ -84,7 +91,7 @@ const MARKUP = String.raw`<div class="academy-shell" data-text-scale="normal" da
       </div>
       <section class="academy-hero" aria-labelledby="hero-title">
         <div class="hero-copy"><p class="hero-overline"><span aria-hidden="true">✦</span> LET YOUR CURIOSITY SHINE</p><h2 id="hero-title" data-hero-title>Every great adventure begins with a little wonder.</h2><p data-hero-description>Your chapter path is taking shape. New discoveries and creative challenges are waiting.</p>
-          <button class="primary-action" type="button" data-game-action="hub/dock-selected" data-game-payload='{"dockId":"chapters"}'><span data-hero-button>Explore the chapter path</span><span aria-hidden="true">↗</span></button>
+          <button class="primary-action" type="button" data-hero-action data-game-action="hub/dock-selected" data-game-payload='{"dockId":"chapters"}'><span data-hero-button>Explore the chapter path</span><span aria-hidden="true">↗</span></button>
         </div>
         <div class="hero-art" aria-hidden="true"><canvas class="academy-scene-canvas" data-academy-scene aria-hidden="true"></canvas><div class="academy-companion-stage" data-academy-companion aria-hidden="true" hidden></div><div class="hero-moon"></div><span class="hero-star star-one">✦</span><span class="hero-star star-two">✧</span><span class="hero-star star-three">✦</span><span class="hero-star star-four">✧</span><div class="hero-orbit orbit-one"></div><div class="hero-orbit orbit-two"></div><div class="hero-crest" data-hero-crest></div><div class="hero-caption">DREAM • DISCOVER • SHINE</div></div>
       </section>
@@ -115,8 +122,13 @@ const MARKUP = String.raw`<div class="academy-shell" data-text-scale="normal" da
           </div>
           <section class="chapter-session-completion" data-chapter-session-completion hidden>
             <h4>Chapter complete!</h4>
+            <p class="chapter-completion-stars" data-chapter-completion-stars></p>
+            <ul class="chapter-completion-gifts" data-chapter-completion-gifts aria-label="What you earned"></ul>
             <p data-chapter-session-reward>Wonderful work. Your chapter reward has been recorded.</p>
-            <button class="wardrobe-primary-action" type="button" data-chapter-action="exit">Back to chapter path</button>
+            <div class="chapter-completion-actions">
+              <button class="wardrobe-primary-action" type="button" data-chapter-action="start" data-chapter-next hidden>Start the next chapter</button>
+              <button class="wardrobe-secondary-action" type="button" data-chapter-action="exit" data-chapter-back>Back to chapter path</button>
+            </div>
           </section>
         </section>
       </section>
@@ -136,6 +148,11 @@ const MARKUP = String.raw`<div class="academy-shell" data-text-scale="normal" da
           <p class="quest-board-note">Side quests are extra practice. They never block the next chapter.</p>
           <div class="quest-board-grid" data-quest-quest-grid></div>
         </section>
+        <section class="quest-board-section keepsake-shelf" aria-labelledby="keepsake-shelf-title">
+          <div class="quest-board-section-heading"><h3 id="keepsake-shelf-title">Keepsake shelf</h3><span data-keepsake-count>0 of 30 earned</span></div>
+          <p class="quest-board-note">Each chapter and quest has one keepsake, earned the first time you finish it.</p>
+          <ul class="keepsake-grid" data-keepsake-grid></ul>
+        </section>
       </section>
       <section class="gymnastics-panel" data-gymnastics-panel hidden aria-labelledby="gymnastics-panel-title">
         <div class="gymnastics-panel-heading">
@@ -143,9 +160,10 @@ const MARKUP = String.raw`<div class="academy-shell" data-text-scale="normal" da
             <p>Preview a routine, trace the glowing ribbon, and tap along with the stars. You can take your time, skip a trace, and finish every routine.</p></div>
           <span class="gymnastics-heading-symbol" aria-hidden="true">✧</span>
         </div>
+        <div class="gymnastics-routine-picker" data-gymnastics-routine-picker role="group" aria-label="Choose a routine"></div>
         <article class="gymnastics-routine-card">
           <div class="gymnastics-routine-copy">
-            <p class="academy-overline">TODAY'S ROUTINE</p>
+            <p class="academy-overline">YOUR ROUTINE</p>
             <h3 data-gymnastics-routine-title>Starlight Ribbon Waltz</h3>
             <p data-gymnastics-routine-description>Follow the ribbon, then tap each star as the music reaches its beat.</p>
             <p class="gymnastics-stats" data-gymnastics-stats>Practice records will appear here.</p>
@@ -269,16 +287,20 @@ const MARKUP = String.raw`<div class="academy-shell" data-text-scale="normal" da
     </div>
   </main>
   <aside class="academy-rail" aria-label="Academy overview">
-    <section class="rail-card journey-card"><p class="academy-overline">YOUR ADVENTURE</p><h2>A constellation of possibilities</h2>
-      <div class="journey-stat"><span class="stat-dot" aria-hidden="true"></span><span>Chapter adventures</span><strong>10</strong></div>
-      <div class="journey-stat"><span class="stat-dot quest-dot" aria-hidden="true"></span><span>Optional side quests</span><strong>20</strong></div>
-      <div class="rail-divider"></div><p class="rail-footnote">Every chapter brings something new to discover. Side quests are always optional.</p>
+    <section class="rail-card journey-card"><p class="academy-overline">YOUR ADVENTURE</p><h2 data-rail-title>A constellation of possibilities</h2>
+      <div class="journey-stat"><span class="stat-dot" aria-hidden="true"></span><span>Chapters completed</span><strong data-rail-stat="chapters">0 of 10</strong></div>
+      <div class="journey-stat"><span class="stat-dot quest-dot" aria-hidden="true"></span><span>Optional quests</span><strong data-rail-stat="quests">0 of 20</strong></div>
+      <div class="journey-stat"><span class="stat-dot star-dot" aria-hidden="true"></span><span>Stars earned</span><strong data-rail-stat="stars">0 of 90</strong></div>
+      <div class="journey-stat"><span class="stat-dot keepsake-dot" aria-hidden="true"></span><span>Keepsakes</span><strong data-rail-stat="keepsakes">0 of 30</strong></div>
+      <div class="rail-divider"></div><p class="rail-footnote" data-rail-next>Every chapter brings something new to discover. Side quests are always optional.</p>
     </section>
     <section class="rail-card companion-card"><div class="companion-stars" aria-hidden="true">✦　✧　✦</div><p class="academy-overline">FRIENDS TO MEET</p><h2>Magic is better together.</h2>
-      <div class="companion-row"><span class="companion-symbol" aria-hidden="true">♞</span><span>Pegasus</span></div>
-      <div class="companion-row"><span class="companion-symbol phoenix" aria-hidden="true">✹</span><span>Phoenix</span></div>
-      <div class="companion-row"><span class="companion-symbol nymph" aria-hidden="true">♡</span><span>Nymph Kitten</span></div>
-      <p class="companion-note">Each companion will have its own story and progress.</p>
+      <div data-rail-companions>
+        <div class="companion-row"><span class="companion-symbol" aria-hidden="true">♞</span><span>Pegasus</span></div>
+        <div class="companion-row"><span class="companion-symbol phoenix" aria-hidden="true">✹</span><span>Phoenix</span></div>
+        <div class="companion-row"><span class="companion-symbol nymph" aria-hidden="true">♡</span><span>Nymph Kitten</span></div>
+      </div>
+      <p class="companion-note" data-rail-companion-note>Each companion keeps its own story and progress.</p>
     </section>
   </aside>
 </div>
@@ -349,7 +371,7 @@ export function createAcademyShell({
   narrationStatusElement = null, narrationTextElement = null, wardrobeService = null,
   coloringService = null, garmentTemplateRegistry = null, petCollectionService = null, petCatalog = null,
   gymnasticsService = null, chapterRuntimeService = null, activityRegistry = null,
-  questionGeneratorRegistry = null, hintService = null, audioService = null, emblemSvg = "",
+  questionGeneratorRegistry = null, hintService = null, audioService = null, rewardRegistry = null, emblemSvg = "",
   documentRef = globalThis.document, windowRef = globalThis.window
 } = {}) {
   if (!root || typeof root.querySelector !== "function" || typeof root.addEventListener !== "function") {
@@ -397,6 +419,12 @@ export function createAcademyShell({
     heroTitle: requireElement(root, "[data-hero-title]"),
     heroDescription: requireElement(root, "[data-hero-description]"),
     heroButton: requireElement(root, "[data-hero-button]"),
+    heroAction: requireElement(root, "[data-hero-action]"),
+    railStats: Object.fromEntries(["chapters", "quests", "stars", "keepsakes"].map((key) =>
+      [key, requireElement(root, '[data-rail-stat="' + key + '"]')])),
+    railNext: requireElement(root, "[data-rail-next]"),
+    railCompanions: requireElement(root, "[data-rail-companions]"),
+    railCompanionNote: requireElement(root, "[data-rail-companion-note]"),
     hero: requireElement(root, ".academy-hero"),
     quickPaths: requireElement(root, ".quick-paths"),
     chapterPathPanel: requireElement(root, "[data-chapter-path-panel]"),
@@ -405,6 +433,8 @@ export function createAcademyShell({
     questBoardSummary: requireElement(root, "[data-quest-board-summary]"),
     questChapterGrid: requireElement(root, "[data-quest-chapter-grid]"),
     questQuestGrid: requireElement(root, "[data-quest-quest-grid]"),
+    keepsakeGrid: requireElement(root, "[data-keepsake-grid]"),
+    keepsakeCount: requireElement(root, "[data-keepsake-count]"),
     chapterSession: requireElement(root, "[data-chapter-session]"),
     chapterSessionStatus: requireElement(root, "[data-chapter-session-status]"),
     chapterSessionProgress: requireElement(root, "[data-chapter-session-progress]"),
@@ -415,7 +445,12 @@ export function createAcademyShell({
     chapterSessionActions: requireElement(root, "[data-chapter-session-actions]"),
     chapterSessionCompletion: requireElement(root, "[data-chapter-session-completion]"),
     chapterSessionReward: requireElement(root, "[data-chapter-session-reward]"),
+    chapterCompletionStars: requireElement(root, "[data-chapter-completion-stars]"),
+    chapterCompletionGifts: requireElement(root, "[data-chapter-completion-gifts]"),
+    chapterNextButton: requireElement(root, "[data-chapter-next]"),
+    chapterBackButton: requireElement(root, "[data-chapter-back]"),
     gymnasticsPanel: requireElement(root, "[data-gymnastics-panel]"),
+    gymnasticsRoutinePicker: requireElement(root, "[data-gymnastics-routine-picker]"),
     gymnasticsRoutineTitle: requireElement(root, "[data-gymnastics-routine-title]"),
     gymnasticsRoutineDescription: requireElement(root, "[data-gymnastics-routine-description]"),
     gymnasticsStats: requireElement(root, "[data-gymnastics-stats]"),
@@ -495,22 +530,26 @@ export function createAcademyShell({
   let selectedStamp = null;
   let activePointerId = null;
   let coloringStatusMessage = "Your design saves automatically as you paint.";
+  let petGreetingCount = 0;
   let activeChapterSession = null;
   let activeChapterId = null;
   let activeChapterReturnDock = null;
   let chapterQuestion = null;
   let chapterQuestionForActivity = null;
   let chapterQuestionIndex = 0;
-  let chapterQuestionAttempts = 0;
+  let chapterAttempt = null;
+  let chapterAskedQuestionKeys = [];
   let chapterQuestionSeedSequence = 0;
   let chapterHintPresentation = null;
   let chapterActivityFeedback = "";
+  let chapterCelebration = "";
   let chapterGymnasticsCompleted = false;
   let gymnasticsSession = null;
   let gymnasticsClock = null;
   let gymnasticsPointerActive = false;
   let gymnasticsRecorded = false;
   let gymnasticsCueRoutine = null;
+  let selectedGymnasticsRoutineId = null;
   let gymnasticsCountInStartAt = null;
   let gymnasticsCountInCueBeat = 0;
   let gymnasticsRhythmStartAt = null;
@@ -584,6 +623,26 @@ export function createAcademyShell({
     academyCompanion.hidden = false;
   }
 
+  /** Return keyboard focus to the same pet control after the collection is rebuilt. */
+  function focusPetControl(target) {
+    if (!target) return;
+    for (const control of panel.petCollectionGrid.querySelectorAll("[data-pet-action]")) {
+      if (control.dataset.petAction === target.action
+          && control.dataset.petId === target.petId
+          && (control.dataset.careType ?? null) === (target.careType ?? null)
+          && !control.disabled) {
+        control.focus?.();
+        return;
+      }
+    }
+  }
+
+  function describePetControl(control) {
+    return control
+      ? { action: control.dataset.petAction, petId: control.dataset.petId, careType: control.dataset.careType ?? null }
+      : null;
+  }
+
   function renderPetCollection(statusMessage = null, reaction = null) {
     if (!petCollectionService) {
       panel.petCollectionGrid.replaceChildren();
@@ -606,15 +665,28 @@ export function createAcademyShell({
         reaction?.petId === pet.id ? reaction.careType : "idle",
         pet.active ? getCompanionAccessories() : []
       );
-      const character = documentRef.createElement("div");
+      // A met companion can be greeted by tapping it; a friend not met yet is only a picture.
+      const character = documentRef.createElement(pet.unlocked ? "button" : "div");
       character.className = "pet-character-stage";
       character.dataset.species = presentation.species;
       character.dataset.paletteId = presentation.paletteId;
       character.style.setProperty("--pet-primary", presentation.palette.primaryColor);
       character.style.setProperty("--pet-secondary", presentation.palette.secondaryColor);
       character.style.setProperty("--pet-accent", presentation.palette.accentColor);
-      character.setAttribute("aria-hidden", "true");
       character.innerHTML = presentation.markup;
+      if (pet.unlocked) {
+        character.type = "button";
+        character.dataset.petAction = "pat";
+        character.dataset.petId = pet.id;
+        character.setAttribute("aria-label", "Say hi to " + pet.title);
+        const hint = documentRef.createElement("span");
+        hint.className = "pet-pat-hint";
+        hint.setAttribute("aria-hidden", "true");
+        hint.textContent = "Say hi";
+        character.append(hint);
+      } else {
+        character.setAttribute("aria-hidden", "true");
+      }
       const title = documentRef.createElement("h3");
       title.textContent = pet.title;
       const description = documentRef.createElement("p");
@@ -622,7 +694,7 @@ export function createAcademyShell({
       const appearance = documentRef.createElement("p");
       appearance.className = "pet-collection-detail";
       const paletteLabel = pet.appearancePalettes.find((entry) => entry.id === presentation.paletteId)?.label ?? "Classic";
-      appearance.textContent = pet.unlocked ? "Look: " + paletteLabel : "A new friend to discover";
+      appearance.textContent = pet.unlocked ? "Look: " + paletteLabel : describeCompanionUnlock(pet.unlockChapterId);
       card.append(character, title, description, appearance);
       const action = documentRef.createElement("button");
       action.type = "button";
@@ -630,7 +702,7 @@ export function createAcademyShell({
       action.disabled = !pet.unlocked || pet.active;
       action.dataset.petAction = "select";
       action.dataset.petId = pet.id;
-      action.textContent = pet.active ? "Exploring with you" : pet.unlocked ? "Choose companion" : "Locked";
+      action.textContent = pet.active ? "Exploring with you" : pet.unlocked ? "Choose companion" : "Not met yet";
       card.append(action);
       if (pet.unlocked) {
         if (pet.ability) {
@@ -715,10 +787,19 @@ export function createAcademyShell({
     const control = event.target?.closest?.("[data-pet-action]");
     if (!control || !root.contains(control) || !petCollectionService
         || control.dataset.petAction === "appearance") return false;
+    const focusTarget = describePetControl(control);
     try {
-      if (control.dataset.petAction === "select") {
+      if (control.dataset.petAction === "pat") {
+        // Saying hi is a moment of fun only: it changes no care, friendship or reward progress.
+        const pet = petCollectionService.getPet(control.dataset.petId);
+        if (pet?.unlocked !== true) return true;
+        const message = describePetGreeting(pet.definition.title, petGreetingCount);
+        petGreetingCount += 1;
+        renderPetCollection(message, { petId: control.dataset.petId, careType: "pat" });
+      } else if (control.dataset.petAction === "select") {
         petCollectionService.selectActivePet(control.dataset.petId);
         renderPetCollection("Your companion is ready for an adventure!");
+        focusTarget.action = "pat";
       } else if (control.dataset.petAction === "care") {
         const result = petCollectionService.performCare(control.dataset.petId, control.dataset.careType);
         const pet = petCollectionService.getPet(control.dataset.petId);
@@ -744,6 +825,7 @@ export function createAcademyShell({
     } catch (error) {
       renderPetCollection(error?.message || "That companion could not be cared for.");
     }
+    focusPetControl(focusTarget);
     return true;
   }
 
@@ -788,7 +870,15 @@ export function createAcademyShell({
     panel.wardrobeEquipped.replaceChildren(fragment);
 
     const inventoryFragment = documentRef.createDocumentFragment();
-    for (const item of preview.inventory) {
+    const slotOrder = ["head", "outfit", "footwear", "accessory"];
+    const acquisitionOrder = (item) => item.owned ? 0 : item.acquisition.type === "purchase" ? 1 : 2;
+    const sortedInventory = [...preview.inventory].sort((left, right) =>
+      slotOrder.indexOf(left.slot) - slotOrder.indexOf(right.slot)
+      || acquisitionOrder(left) - acquisitionOrder(right)
+      || (left.acquisition.priceStarGems ?? 0) - (right.acquisition.priceStarGems ?? 0)
+      || left.title.localeCompare(right.title));
+    const starGems = selectEconomy(store.getState()).starGems;
+    for (const item of sortedInventory) {
       const card = documentRef.createElement("article");
       card.className = "wardrobe-item-card";
       card.dataset.itemState = item.status;
@@ -823,13 +913,19 @@ export function createAcademyShell({
         action.dataset.itemId = item.id;
         action.disabled = !item.available;
         action.textContent = "Buy · " + item.acquisition.priceStarGems + " Star Gems";
+        if (!item.available) {
+          const shortfall = documentRef.createElement("small");
+          shortfall.className = "wardrobe-item-shortfall";
+          shortfall.textContent = (item.acquisition.priceStarGems - starGems) + " more Star Gems needed";
+          card.append(shortfall);
+        }
       } else {
         action.className = "wardrobe-secondary-action";
         action.disabled = true;
         const sourceId = item.acquisition.sourceId ?? "";
-        const sourceName = item.acquisition.type === "chapter"
-          ? sourceId.replace(/^chapter-/, "Chapter ")
-          : sourceId.replace(/^quest-/, "Quest ");
+        const sourceNumber = Number(sourceId.slice(-2));
+        const sourceName = (item.acquisition.type === "chapter" ? "Chapter " : "optional quest ")
+          + (Number.isInteger(sourceNumber) ? sourceNumber : sourceId);
         action.textContent = "Earn in " + sourceName;
       }
       card.append(action);
@@ -879,11 +975,27 @@ export function createAcademyShell({
       : coloringStatusMessage;
   }
 
+  /** Record evidence for a question the learner answered but did not solve, e.g. before skipping it. */
+  function recordAbandonedQuestion() {
+    if (!chapterAttempt || chapterAttempt.solved || !chapterQuestion) return;
+    const evidence = chapterAttempt.takeEvidence(hintService?.getSession?.(chapterQuestion.id)?.lastHintStage ?? 0);
+    if (evidence) store.dispatch({ type: "curriculum/evidence-recorded", payload: evidence });
+  }
+
+  function setChapterQuestion(question) {
+    recordAbandonedQuestion();
+    chapterQuestion = question;
+    chapterAttempt = question ? createQuestionAttempt(question) : null;
+    if (question) chapterAskedQuestionKeys = [...chapterAskedQuestionKeys, questionContentKey(question)];
+  }
+
   function resetChapterQuestion() {
+    recordAbandonedQuestion();
     chapterQuestion = null;
+    chapterAttempt = null;
+    chapterAskedQuestionKeys = [];
     chapterQuestionForActivity = null;
     chapterQuestionIndex = 0;
-    chapterQuestionAttempts = 0;
     chapterHintPresentation = null;
     chapterActivityFeedback = "";
   }
@@ -896,14 +1008,19 @@ export function createAcademyShell({
     if (chapterQuestionForActivity !== activity.id) {
       chapterQuestionForActivity = activity.id;
       chapterQuestionIndex = 0;
-      chapterQuestionAttempts = 0;
+      chapterAskedQuestionKeys = [];
       chapterHintPresentation = null;
       chapterActivityFeedback = "";
     }
     const skillId = definition.skillIds[0];
     const tier = selectSupportedSkillTier(store.getState(), skillId, definition.supportedTiers);
-    const seed = [activeChapterId, activity.id, String(chapterQuestionIndex), String(chapterQuestionSeedSequence++)].join(":");
-    chapterQuestion = questionGeneratorRegistry.generate(definition, { seed, tier });
+    const baseSeed = [activeChapterId, activity.id, String(chapterQuestionIndex), String(chapterQuestionSeedSequence++)].join(":");
+    setChapterQuestion(pickFreshQuestion({
+      generate: (seed) => questionGeneratorRegistry.generate(definition, { seed, tier }),
+      seeds: Array.from({ length: 12 }, (_, index) => index === 0 ? baseSeed : baseSeed + ":" + index),
+      askedKeys: chapterAskedQuestionKeys,
+      lastKey: chapterAskedQuestionKeys.at(-1) ?? null
+    }));
     return chapterQuestion;
   }
 
@@ -1560,7 +1677,7 @@ export function createAcademyShell({
     }
 
     const completedChapters = chapterRuntimeService?.getSnapshot?.().chapters
-      ?.filter((chapter) => chapter.id.startsWith("chapter-") && chapter.id !== "chapter-10" && chapter.progress?.status === "completed").length ?? 0;
+      ?.filter((chapter) => chapter.id.startsWith("chapter-") && chapter.id !== "chapter-10" && hasCompletedChapter(chapter.progress)).length ?? 0;
     addCard(
       "Your academy character",
       "The Starlight Explorer",
@@ -1668,8 +1785,13 @@ export function createAcademyShell({
         button.type = "button";
         button.className = "chapter-answer-choice";
         button.dataset.chapterAnswer = String(choice);
-        button.textContent = (choiceIndex + 1) + ". " + String(choice);
-        button.setAttribute("aria-label", "Choice " + (choiceIndex + 1) + ", answer " + choice);
+        const tried = chapterAttempt?.hasTried(choice) === true;
+        // A tried choice is marked with a symbol and words, not only a color, and cannot be chosen again.
+        button.textContent = (choiceIndex + 1) + ". " + String(choice) + (tried ? " ✕" : "");
+        button.disabled = tried;
+        if (tried) button.dataset.answerState = "tried";
+        button.setAttribute("aria-label", "Choice " + (choiceIndex + 1) + ", answer " + choice
+          + (tried ? ", already tried" : ""));
         choices.append(button);
       }
       card.append(choices);
@@ -1687,7 +1809,7 @@ export function createAcademyShell({
       hintButton.dataset.chapterAction = "request-hint";
       hintButton.textContent = "Ask Professor Hoot for a hint";
       tools.append(hintButton);
-      if (chapterQuestionAttempts > 0) {
+      if ((chapterAttempt?.attempts ?? 0) > 0) {
         const parallelButton = documentRef.createElement("button");
         parallelButton.type = "button";
         parallelButton.className = "wardrobe-secondary-action";
@@ -1732,64 +1854,58 @@ export function createAcademyShell({
     appendChapterText(body, "p", activity.description);
   }
 
-  function recordChapterEvidence(question, correct, hintLevel) {
-    if (!question?.skillIds?.length) return;
-    store.dispatch({
-      type: "curriculum/evidence-recorded",
-      payload: {
-        skillId: question.skillIds[0],
-        activityId: question.activityId,
-        tier: question.tier,
-        correct,
-        hintLevel: Math.max(0, Math.min(3, hintLevel)),
-        attempts: 1
-      }
-    });
-  }
-
   function submitChapterAnswer(answer) {
-    if (!activeChapterSession || !chapterQuestion) return;
+    if (!activeChapterSession || !chapterQuestion || !chapterAttempt) return;
     const question = chapterQuestion;
-    const correct = checkActivityAnswer(answer, question.correctAnswer, question.answerRules);
-    chapterQuestionAttempts += 1;
-    if (correct) {
+    const result = chapterAttempt.submit(answer);
+    if (result.status === "repeated" || result.status === "already-solved") {
+      chapterActivityFeedback = "You already tried " + String(answer) + ". Choose one of the other answers.";
+      renderChapters();
+      focusChapterStep();
+      return;
+    }
+    chapterCelebration = "";
+    if (result.correct) {
       const hintLevel = hintService?.getSession?.(question.id)?.lastHintStage ?? 0;
-      recordChapterEvidence(question, true, hintLevel);
+      const evidence = chapterAttempt.takeEvidence(hintLevel);
+      if (evidence) store.dispatch({ type: "curriculum/evidence-recorded", payload: evidence });
       hintService?.complete?.(question.id);
+      audioService?.playSfx?.("correct");
       const snapshot = activeChapterSession.getSnapshot();
       const activity = snapshot.currentActivity;
-      const questionCount = Math.max(1, Number.isInteger(activity?.metadata?.questionCount) ? activity.metadata.questionCount : 1);
+      const metadata = activity?.metadata ?? {};
+      const questionCount = Math.max(1, Number.isInteger(metadata.questionCount) ? metadata.questionCount : 1);
       if (chapterQuestionIndex + 1 >= questionCount) {
-        chapterActivityFeedback = activity?.metadata?.successText ?? "Lovely work. You completed this activity.";
-        activeChapterSession.completeActivity();
+        chapterCelebration = metadata.successText ?? "Lovely work. You completed this activity.";
         resetChapterQuestion();
+        activeChapterSession.completeActivity();
       } else {
         chapterQuestionIndex += 1;
         chapterQuestion = null;
-        chapterQuestionAttempts = 0;
+        chapterAttempt = null;
         chapterHintPresentation = null;
-        chapterActivityFeedback = "Lantern lit! One more puzzle is waiting.";
+        chapterActivityFeedback = describeQuestionSolved({
+          metadata, solvedCount: chapterQuestionIndex, questionCount
+        });
       }
       renderChapters();
       focusChapterStep();
       return;
     }
     const presentation = hintService?.recordIncorrect?.(question) ?? null;
-    const hintLevel = presentation?.stage ?? hintService?.getSession?.(question.id)?.lastHintStage ?? 0;
-    recordChapterEvidence(question, false, hintLevel);
     chapterHintPresentation = presentation;
-    chapterActivityFeedback = "Good try. Take another look, use a clue, and try again. There is no penalty for taking your time.";
+    chapterActivityFeedback = describeIncorrectAnswer(answer, { hintStage: presentation?.stage ?? 0 });
     renderChapters();
     focusChapterStep();
   }
 
   function focusChapterStep() {
     if (activeChapterSession?.getSnapshot?.().isComplete) {
-      const completionButton = panel.chapterSessionCompletion.querySelector("button");
+      const completionButton = panel.chapterSessionCompletion.querySelector("button:not([hidden])");
       completionButton?.focus?.();
       return;
     }
-    const firstAnswer = panel.chapterActivityBody.querySelector("[data-chapter-answer]");
+    const firstAnswer = panel.chapterActivityBody.querySelector("[data-chapter-answer]:not([disabled])");
     if (firstAnswer && typeof firstAnswer.focus === "function") {
       firstAnswer.focus();
       return;
@@ -1829,6 +1945,11 @@ export function createAcademyShell({
   }
 
   function renderChapters() {
+    renderChapterPanel();
+    syncChapterFocus();
+  }
+
+  function renderChapterPanel() {
     if (!chapterRuntimeService) {
       panel.chapterPathList.textContent = "The chapter runtime is not connected.";
       panel.chapterSession.hidden = true;
@@ -1880,7 +2001,7 @@ export function createAcademyShell({
         action.dataset.chapterAction = "start";
         action.dataset.chapterId = chapter.id;
         action.disabled = !chapter.prerequisitesMet;
-        action.textContent = !chapter.prerequisitesMet ? "Complete earlier chapters first"
+        action.textContent = !chapter.prerequisitesMet ? describeUnlockRequirement(chapter.prerequisiteChapterIds?.[0])
           : chapter.progress.status === "completed" ? "Replay chapter"
             : chapter.progress.status === "in-progress" ? "Continue adventure" : "Begin adventure";
         card.append(number, title, description, objectives, details, action);
@@ -1920,14 +2041,14 @@ export function createAcademyShell({
               ? "Completed " + quest.progress.completedRuns + (quest.progress.completedRuns === 1 ? " time" : " times")
               : quest.progress.status === "in-progress"
                 ? "Step " + (quest.progress.currentActivityIndex + 1) + " of " + quest.activities.length
-                : "Ready when Chapter 1 is complete");
+                : quest.prerequisitesMet ? "Ready to begin" : "Locked");
           const action = documentRef.createElement("button");
           action.type = "button";
           action.className = "wardrobe-primary-action";
           action.dataset.chapterAction = "start";
           action.dataset.chapterId = quest.id;
           action.disabled = !quest.prerequisitesMet;
-          action.textContent = !quest.prerequisitesMet ? "Complete Chapter 1 to unlock"
+          action.textContent = !quest.prerequisitesMet ? describeUnlockRequirement(quest.prerequisiteChapterIds?.[0])
             : quest.progress.status === "completed" ? "Replay optional quest"
               : quest.progress.status === "in-progress" ? "Continue optional quest" : "Start optional quest";
           card.append(number, title, description, objectives, details, action);
@@ -1956,37 +2077,16 @@ export function createAcademyShell({
       if (completionTitle) completionTitle.textContent = isOptionalQuest ? "Quest complete!" : "Chapter complete!";
       panel.chapterSessionTitle.textContent = snapshot.title;
       panel.chapterSessionDescription.textContent = snapshot.description;
-      const currentRun = snapshot.completionReceipt?.currentRun;
-      const personalBest = snapshot.completionReceipt?.personalBest;
-      panel.chapterSessionType.textContent = snapshot.completedActivityCount + " completed · "
-        + snapshot.skippedActivityCount + " skipped · "
-        + (currentRun?.scorePercent ?? 0) + "% this run · "
-        + (currentRun?.starRating ?? 0) + " stars · "
-        + "Personal best " + (personalBest?.scorePercent ?? 0) + "% · "
-        + (snapshot.completionReceipt?.rewards?.filter((reward) => reward.granted).length ?? 0) + " new rewards";
+      panel.chapterSessionStatus.dataset.celebrating = "true";
       panel.chapterSessionActions.hidden = true;
       panel.chapterSessionCompletion.hidden = false;
-      const granted = snapshot.completionReceipt?.rewards?.filter((reward) => reward.granted).length ?? 0;
-      const wardrobeReceipt = snapshot.completionReceipt?.wardrobe;
-      const wardrobeTitles = (wardrobeReceipt?.unlockedItemIds ?? [])
-        .map((itemId) => wardrobeService?.getInventory?.().find((item) => item.id === itemId)?.title ?? itemId);
-      const wardrobeMessage = wardrobeTitles.length
-        ? " You also unlocked " + wardrobeTitles.join(", ") + " in your Wardrobe."
-        : wardrobeReceipt?.alreadyOwnedItemIds?.length
-          ? " Your chapter outfit is already waiting in your Wardrobe."
-          : "";
-      const bestMessage = snapshot.completionReceipt?.personalBestImproved
-        ? " You earned a new personal best!"
-        : " Your previous personal best remains saved.";
-      panel.chapterSessionReward.textContent = (granted > 0
-        ? (isOptionalQuest
-          ? "Your optional quest reward has been added to your academy progress. These extra adventures are separate from chapter completion."
-          : "Your major chapter reward has been added to your academy progress. Replay is always welcome, but rewards are one-time.")
-        : "Wonderful work. This replay kept your progress and did not duplicate any one-time rewards.")
-        + bestMessage + wardrobeMessage;
+      renderChapterCompletion(snapshot, isOptionalQuest);
       return;
     }
-    panel.chapterSessionStatus.textContent = "Your place is saved automatically after each activity. You can safely exit at any time.";
+    panel.chapterSessionStatus.textContent = chapterCelebration
+      ? "✓ " + chapterCelebration
+      : "Your place is saved automatically after each activity. You can safely exit at any time.";
+    panel.chapterSessionStatus.dataset.celebrating = String(Boolean(chapterCelebration));
     panel.chapterSessionProgress.textContent = "ACTIVITY " + (snapshot.currentActivityIndex + 1) + " OF " + snapshot.activityCount;
     panel.chapterSessionTitle.textContent = activity?.title ?? snapshot.title;
     panel.chapterSessionDescription.textContent = activity?.description ?? snapshot.description;
@@ -2002,6 +2102,214 @@ export function createAcademyShell({
       completeButton.textContent = activity?.type === "story" ? "Continue the story" : "Complete activity";
     }
     panel.chapterSessionCompletion.hidden = true;
+  }
+
+  /**
+   * The hub (hero and quick paths) shows only on the chapter dock, and steps
+   * aside while a chapter is open so the activity sits at the top of the page.
+   */
+  function syncChapterFocus() {
+    const selectedDock = store.getState()?.app?.activeDockId;
+    const onChapters = !Object.hasOwn(DESTINATIONS, selectedDock) || selectedDock === "chapters";
+    const focused = onChapters && Boolean(activeChapterSession);
+    shell.dataset.chapterActive = String(focused);
+    panel.hero.hidden = !onChapters || focused;
+    panel.quickPaths.hidden = !onChapters || focused;
+  }
+
+  function setHeroAction({ chapterId = null, dockId = "chapters", label }) {
+    const button = panel.heroAction;
+    if (chapterId) {
+      button.removeAttribute("data-game-action");
+      button.removeAttribute("data-game-payload");
+      button.dataset.chapterAction = "start";
+      button.dataset.chapterId = chapterId;
+    } else {
+      delete button.dataset.chapterAction;
+      delete button.dataset.chapterId;
+      button.dataset.gameAction = "hub/dock-selected";
+      button.dataset.gamePayload = JSON.stringify({ dockId });
+    }
+    panel.heroButton.textContent = label;
+  }
+
+  /** The hero names the player's next step, so one click picks up where they left off. */
+  function renderHero(destination, journey) {
+    const next = journey?.nextChapter ?? null;
+    if (next) {
+      const resuming = next.status === "in-progress";
+      panel.heroTitle.textContent = resuming
+        ? "Welcome back! Chapter " + next.number + " is waiting for you."
+        : journey.chaptersCompleted === 0
+          ? "Your first adventure is ready."
+          : "Chapter " + next.number + " is ready for you.";
+      panel.heroDescription.textContent = next.title + ". " + next.description
+        + (resuming && next.currentActivityIndex > 0
+          ? " You have finished " + next.currentActivityIndex + " of " + next.activityCount + " activities."
+          : "");
+      setHeroAction({ chapterId: next.id, label: describeNextChapterAction(next) });
+      return;
+    }
+    if (journey?.allChaptersComplete) {
+      panel.heroTitle.textContent = "You have completed every chapter!";
+      panel.heroDescription.textContent = journey.starsEarned < journey.starsPossible
+        ? "Replay any adventure to collect more stars, or try an optional quest on the Quest Board."
+        : "Every star is yours. Replay any adventure just for fun.";
+      setHeroAction({ dockId: "quests", label: "Open the Quest Board" });
+      return;
+    }
+    panel.heroTitle.textContent = destination.heroTitle;
+    panel.heroDescription.textContent = destination.heroDescription;
+    setHeroAction({ dockId: "chapters", label: destination.button });
+  }
+
+  const RAIL_COMPANION_SYMBOLS = Object.freeze({ pegasus: ["♞", ""], phoenix: ["✹", "phoenix"], "nymph-kitten": ["♡", "nymph"] });
+
+  /** The side rail: real progress, the next step, and where each companion stands. */
+  function renderRail(journey) {
+    if (journey) {
+      panel.railStats.chapters.textContent = journey.chaptersCompleted + " of " + journey.chapterCount;
+      panel.railStats.quests.textContent = journey.questsCompleted + " of " + journey.questCount;
+      panel.railStats.stars.textContent = journey.starsEarned + " of " + journey.starsPossible;
+      panel.railStats.keepsakes.textContent = journey.keepsakesEarned + " of " + journey.keepsakes.length;
+      panel.railNext.textContent = journey.nextChapter
+        ? "Next: Chapter " + journey.nextChapter.number + " · " + journey.nextChapter.title
+          + (journey.questsAvailable > 0 ? ". " + journey.questsAvailable + " optional " + (journey.questsAvailable === 1 ? "quest is" : "quests are") + " open too." : ".")
+        : journey.allChaptersComplete
+          ? "Every chapter is complete. Replays can still raise your stars."
+          : "Every chapter brings something new to discover. Side quests are always optional.";
+    }
+    if (!petCollectionService) return;
+    const snapshot = petCollectionService.getSnapshot();
+    panel.railCompanions.replaceChildren(...snapshot.pets.map((pet) => {
+      const row = documentRef.createElement("div");
+      row.className = "companion-row";
+      row.dataset.companionState = pet.unlocked ? (pet.active ? "active" : "unlocked") : "locked";
+      const [glyph, variant] = RAIL_COMPANION_SYMBOLS[pet.species] ?? [pet.symbol, ""];
+      const symbol = documentRef.createElement("span");
+      symbol.className = "companion-symbol" + (variant ? " " + variant : "");
+      symbol.setAttribute("aria-hidden", "true");
+      symbol.textContent = glyph;
+      const name = documentRef.createElement("span");
+      name.className = "companion-name";
+      name.textContent = pet.title;
+      const status = documentRef.createElement("small");
+      status.className = "companion-status";
+      status.textContent = pet.active ? "With you" : pet.unlocked ? "Ready to play" : describeCompanionUnlock(pet.unlockChapterId);
+      row.append(symbol, name, status);
+      return row;
+    }));
+    const metCount = snapshot.pets.filter((pet) => pet.unlocked).length;
+    panel.railCompanionNote.textContent = metCount === snapshot.pets.length
+      ? "You have met every companion. Each keeps its own story and progress."
+      : "You have met " + metCount + " of " + snapshot.pets.length + " companions. Each keeps its own story and progress.";
+  }
+
+  function getAcademyJourney() {
+    if (!chapterRuntimeService) return null;
+    return buildAcademyJourney({
+      progressionEntries: chapterRuntimeService.getSnapshot().chapters,
+      state: store.getState(),
+      rewardRegistry
+    });
+  }
+
+  /** The end-of-chapter screen: stars, what was earned, and a way straight into the next chapter. */
+  function renderChapterCompletion(snapshot, isOptionalQuest) {
+    const receipt = snapshot.completionReceipt;
+    const currentRun = receipt?.currentRun;
+    const personalBest = receipt?.personalBest;
+    const grantedRewards = (receipt?.rewards ?? []).filter((entry) => entry.granted);
+    const stars = describeStars(currentRun?.starRating ?? 0);
+    panel.chapterSessionType.textContent = describeRunSummary({
+      completed: snapshot.completedActivityCount,
+      skipped: snapshot.skippedActivityCount,
+      scorePercent: currentRun?.scorePercent ?? 0,
+      newRewardCount: grantedRewards.length
+    }) + " · Personal best " + (personalBest?.scorePercent ?? 0) + "%";
+    panel.chapterCompletionStars.replaceChildren();
+    const glyphs = documentRef.createElement("span");
+    glyphs.className = "chapter-completion-star-glyphs";
+    glyphs.setAttribute("aria-hidden", "true");
+    glyphs.textContent = stars.glyphs;
+    const starLabel = documentRef.createElement("span");
+    starLabel.textContent = stars.label + (receipt?.personalBestImproved ? " · new personal best!" : "");
+    panel.chapterCompletionStars.append(glyphs, starLabel);
+    panel.chapterCompletionStars.dataset.stars = String(currentRun?.starRating ?? 0);
+
+    const gifts = [];
+    for (const entry of grantedRewards) {
+      const line = describeRewardGrant(rewardRegistry?.get?.(entry.rewardId));
+      if (line) gifts.push(["keepsake", "Keepsake: " + line]);
+    }
+    const companionTitles = (receipt?.pets?.unlockedPetIds ?? [])
+      .map((petId) => petCatalog?.get?.(petId)?.title ?? petCollectionService?.getPet?.(petId)?.title ?? petId);
+    const companionLine = describeNewCompanions(companionTitles);
+    if (companionLine) gifts.push(["companion", companionLine]);
+    const wardrobeTitles = (receipt?.wardrobe?.unlockedItemIds ?? [])
+      .map((itemId) => wardrobeService?.getInventory?.().find((item) => item.id === itemId)?.title ?? itemId);
+    if (wardrobeTitles.length) gifts.push(["wardrobe", "New in your Wardrobe: " + wardrobeTitles.join(", ")]);
+    const firstCompletion = chapterRuntimeService?.getProgress?.().chapters?.[snapshot.chapterId]?.completedRuns === 1;
+    const newRoutines = firstCompletion
+      ? (gymnasticsService?.getSnapshot?.().routines ?? []).filter((routine) => routine.unlockChapterId === snapshot.chapterId)
+      : [];
+    if (newRoutines.length) {
+      gifts.push(["routine", "New in the Gymnastics Studio: " + newRoutines.map((routine) => routine.title).join(", ")]);
+    }
+    panel.chapterCompletionGifts.replaceChildren(...gifts.map(([kind, text]) => {
+      const item = documentRef.createElement("li");
+      item.dataset.giftKind = kind;
+      item.textContent = text;
+      return item;
+    }));
+    panel.chapterCompletionGifts.hidden = gifts.length === 0;
+
+    const rewardNote = grantedRewards.length > 0
+      ? (isOptionalQuest
+        ? "Optional quests are extra adventures, separate from the chapter path."
+        : "Replay is always welcome, but each keepsake is earned once.")
+      : "Wonderful work. This replay kept your progress and did not duplicate any one-time rewards.";
+    const bestNote = receipt?.personalBestImproved ? "" : " Your previous personal best remains saved.";
+    const outfitNote = !wardrobeTitles.length && receipt?.wardrobe?.alreadyOwnedItemIds?.length
+      ? " Your chapter outfit is already waiting in your Wardrobe." : "";
+    panel.chapterSessionReward.textContent = rewardNote + bestNote + outfitNote;
+
+    const nextChapter = getAcademyJourney()?.nextChapter ?? null;
+    const showNext = Boolean(nextChapter && nextChapter.id !== snapshot.chapterId);
+    panel.chapterNextButton.hidden = !showNext;
+    panel.chapterNextButton.disabled = !showNext;
+    if (showNext) {
+      panel.chapterNextButton.dataset.chapterId = nextChapter.id;
+      panel.chapterNextButton.textContent = describeNextChapterAction(nextChapter);
+    } else {
+      delete panel.chapterNextButton.dataset.chapterId;
+    }
+    panel.chapterNextButton.dataset.returnDock = activeChapterReturnDock ?? "";
+    panel.chapterBackButton.textContent = activeChapterReturnDock === "quests" ? "Back to the Quest Board" : "Back to chapter path";
+    panel.chapterBackButton.className = showNext ? "wardrobe-secondary-action" : "wardrobe-primary-action";
+  }
+
+  function renderKeepsakeShelf() {
+    const journey = getAcademyJourney();
+    if (!journey) return;
+    panel.keepsakeCount.textContent = journey.keepsakesEarned + " of " + journey.keepsakes.length + " earned";
+    panel.keepsakeGrid.replaceChildren(...journey.keepsakes.map((keepsake) => {
+      const item = documentRef.createElement("li");
+      item.className = "keepsake-item";
+      item.dataset.earned = String(keepsake.earned);
+      item.dataset.keepsakeKind = keepsake.kind;
+      const glyph = documentRef.createElement("span");
+      glyph.className = "keepsake-glyph";
+      glyph.setAttribute("aria-hidden", "true");
+      glyph.textContent = keepsake.earned ? "✦" : "◇";
+      const title = documentRef.createElement("strong");
+      title.textContent = keepsake.title;
+      const source = documentRef.createElement("small");
+      const where = keepsake.kind === "quest" ? keepsake.sourceLabel.toLowerCase() : keepsake.sourceLabel;
+      source.textContent = keepsake.earned ? "Earned in " + where : "Finish " + where + " to earn";
+      item.append(glyph, title, source);
+      return item;
+    }));
   }
 
   function renderQuestBoard() {
@@ -2033,6 +2341,7 @@ export function createAcademyShell({
       summaryFragment.append(card);
     }
     panel.questBoardSummary.replaceChildren(summaryFragment);
+    renderKeepsakeShelf();
 
     function createBoardCard(entry) {
       const card = documentRef.createElement("article");
@@ -2088,9 +2397,7 @@ export function createAcademyShell({
       action.dataset.chapterId = entry.id;
       if (entry.type === "quest") action.dataset.returnDock = "quests";
       action.disabled = entry.status === "locked";
-      const sourceChapter = entry.prerequisiteChapterId
-        ? "Chapter " + entry.prerequisiteChapterId.slice(-2) : "an earlier chapter";
-      action.textContent = entry.status === "locked" ? "Complete " + sourceChapter + " to unlock"
+      action.textContent = entry.status === "locked" ? describeUnlockRequirement(entry.prerequisiteChapterId)
         : entry.status === "completed" ? (entry.type === "quest" ? "Replay optional quest" : "Replay chapter")
           : entry.status === "in-progress" ? (entry.type === "quest" ? "Continue optional quest" : "Continue chapter")
             : (entry.type === "quest" ? "Begin optional quest" : "Begin chapter");
@@ -2127,14 +2434,19 @@ export function createAcademyShell({
         if (store.getState()?.app?.activeDockId !== "chapters") {
           store.dispatch({ type: "hub/dock-selected", payload: { dockId: "chapters" } });
         }
+        if (activeChapterSession?.getSnapshot?.().isComplete) activeChapterSession.exit();
         activeChapterId = control.dataset.chapterId;
         resetChapterQuestion();
+        chapterCelebration = "";
         activeChapterSession = chapterRuntimeService.createSession(activeChapterId);
         activeChapterSession.start();
       } else if (action === "complete-activity" && activeChapterSession) {
+        chapterCelebration = "";
         activeChapterSession.completeActivity();
         resetChapterQuestion();
       } else if (action === "skip-activity" && activeChapterSession) {
+        chapterCelebration = "";
+        recordAbandonedQuestion();
         if (activeChapterSession.getSnapshot().currentActivity?.type === "gymnastics") {
           stopGymnasticsClock();
           gymnasticsSession = null;
@@ -2150,8 +2462,7 @@ export function createAcademyShell({
       } else if (action === "parallel-question" && activeChapterSession && chapterQuestion) {
         const result = hintService?.solveParallel?.(chapterQuestion.id);
         if (result?.question) {
-          chapterQuestion = result.question;
-          chapterQuestionAttempts = 0;
+          setChapterQuestion(result.question);
           chapterHintPresentation = null;
           chapterActivityFeedback = "Here is a fresh example with the same skill. You can do it!";
         }
@@ -2160,6 +2471,8 @@ export function createAcademyShell({
         const paragraphs = activity?.metadata?.paragraphs ?? [];
         if (paragraphs.length) narrationService.speak(paragraphs.join(" "));
       } else if (action === "exit" && activeChapterSession) {
+        recordAbandonedQuestion();
+        chapterCelebration = "";
         activeChapterSession.exit();
         activeChapterSession = null;
         activeChapterId = null;
@@ -2198,7 +2511,7 @@ export function createAcademyShell({
   function drawGymnasticsCanvas(snapshot = gymnasticsSession?.getSnapshot?.() ?? null) {
     const canvas = panel.gymnasticsCanvas;
     const context = canvas.getContext?.("2d");
-    const routine = gymnasticsService?.getSnapshot?.().routines?.[0];
+    const routine = gymnasticsService ? getDisplayedRoutine() : null;
     if (!context || !routine) return;
     const width = canvas.width;
     const height = canvas.height;
@@ -2276,6 +2589,63 @@ export function createAcademyShell({
     context.restore();
   }
 
+  function routineIsUnlocked(routine) {
+    return isRoutineUnlocked(routine, (chapterId) =>
+      hasCompletedChapter(chapterRuntimeService?.getProgress?.().chapters?.[chapterId]));
+  }
+
+  /**
+   * The routine to practice next: a chapter's own routine during a chapter,
+   * otherwise the player's choice in the studio, or the first one unlocked.
+   */
+  function getStudioRoutine() {
+    const routines = gymnasticsService.getSnapshot().routines;
+    const chapterActivity = activeChapterSession?.getSnapshot?.().currentActivity;
+    if (chapterActivity?.type === "gymnastics") {
+      return routines.find((routine) => routine.id === chapterActivity.metadata?.routineId) ?? routines[0] ?? null;
+    }
+    return routines.find((routine) => routine.id === selectedGymnasticsRoutineId && routineIsUnlocked(routine))
+      ?? routines.find(routineIsUnlocked) ?? routines[0] ?? null;
+  }
+
+  /** The routine on screen: the one being practiced, or else the one that would start next. */
+  function getDisplayedRoutine() {
+    if (gymnasticsSession && gymnasticsCueRoutine) {
+      const current = gymnasticsService.getSnapshot().routines.find((routine) => routine.id === gymnasticsCueRoutine.id);
+      if (current) return current;
+    }
+    return getStudioRoutine();
+  }
+
+  function renderRoutinePicker(displayed) {
+    const inChapter = activeChapterSession?.getSnapshot?.().currentActivity?.type === "gymnastics";
+    const practicing = Boolean(gymnasticsSession && gymnasticsSession.getSnapshot().stage !== "completed");
+    panel.gymnasticsRoutinePicker.hidden = inChapter;
+    if (inChapter) return;
+    const routines = gymnasticsService.getSnapshot().routines;
+    panel.gymnasticsRoutinePicker.replaceChildren(...routines.map((routine) => {
+      const unlocked = routineIsUnlocked(routine);
+      const button = documentRef.createElement("button");
+      button.type = "button";
+      button.className = "gymnastics-routine-choice";
+      button.dataset.gymnasticsAction = "select-routine";
+      button.dataset.routineId = routine.id;
+      button.dataset.routineState = unlocked ? "unlocked" : "locked";
+      button.setAttribute("aria-pressed", String(routine.id === displayed.id));
+      button.disabled = !unlocked || practicing;
+      const title = documentRef.createElement("strong");
+      title.textContent = routine.title;
+      const detail = documentRef.createElement("small");
+      const best = routine.progress?.completedRuns > 0 ? routine.progress.personalBest.starRating : null;
+      detail.textContent = !unlocked
+        ? describeUnlockRequirement(routine.unlockChapterId)
+        : best === null ? "New routine · " + routine.bpm + " beats a minute"
+          : "Best " + describeStars(best).label + " · " + routine.bpm + " beats a minute";
+      button.append(title, detail);
+      return button;
+    }));
+  }
+
   function renderGymnastics(statusMessage = null) {
     if (!gymnasticsService) {
       panel.gymnasticsRoutineTitle.textContent = "Gymnastics is not connected";
@@ -2283,8 +2653,9 @@ export function createAcademyShell({
       panel.gymnasticsStats.textContent = "";
       return;
     }
-    const routine = gymnasticsService.getSnapshot().routines[0];
+    const routine = getDisplayedRoutine();
     if (!routine) return;
+    renderRoutinePicker(routine);
     panel.gymnasticsRoutineTitle.textContent = routine.title;
     panel.gymnasticsRoutineDescription.textContent = routine.description;
     const progress = routine.progress;
@@ -2378,6 +2749,8 @@ export function createAcademyShell({
         if (snapshot.stage === "completed" && !chapterGymnasticsCompleted
             && activeChapterSession?.getSnapshot?.().currentActivity?.type === "gymnastics") {
           chapterGymnasticsCompleted = true;
+          chapterCelebration = activeChapterSession.getSnapshot().currentActivity?.metadata?.successText
+            ?? "Routine complete! Your ribbon dance is saved.";
           activeChapterSession.completeActivity();
           resetChapterQuestion();
           renderChapters();
@@ -2393,7 +2766,7 @@ export function createAcademyShell({
 
   function startGymnasticsPractice() {
     if (!gymnasticsService) return;
-    const routine = gymnasticsService.getSnapshot().routines[0];
+    const routine = getStudioRoutine();
     if (!routine) return;
     stopGymnasticsClock();
     gymnasticsSession = gymnasticsService.createSession(routine.id);
@@ -2417,7 +2790,18 @@ export function createAcademyShell({
     if (!control || !root.contains(control) || !gymnasticsService) return false;
     const action = control.dataset.gymnasticsAction;
     try {
-      if (action === "start") {
+      if (action === "select-routine") {
+        const routine = gymnasticsService.getSnapshot().routines.find((entry) => entry.id === control.dataset.routineId);
+        if (routine && routineIsUnlocked(routine)
+            && !(gymnasticsSession && gymnasticsSession.getSnapshot().stage !== "completed")) {
+          selectedGymnasticsRoutineId = routine.id;
+          stopGymnasticsClock();
+          gymnasticsSession = null;
+          gymnasticsCueRoutine = null;
+          gymnasticsStatusMessage = routine.title + " is ready. Begin practice when you like.";
+        }
+        renderGymnastics();
+      } else if (action === "start") {
         startGymnasticsPractice();
       } else if (action === "finish-trace" && gymnasticsSession) {
         const rhythmStartAt = gymnasticsNow();
@@ -2671,20 +3055,23 @@ export function createAcademyShell({
     panel.kicker.textContent = destination.kicker;
     panel.title.textContent = destination.title;
     panel.description.textContent = destination.description;
-    panel.heroTitle.textContent = destination.heroTitle;
-    panel.heroDescription.textContent = destination.heroDescription;
-    panel.heroButton.textContent = destination.button;
+    const journey = getAcademyJourney();
+    renderHero(destination, journey);
+    renderRail(journey);
     const chaptersMode = dockId === "chapters";
     const questsMode = dockId === "quests";
     panel.chapterPathPanel.hidden = !chaptersMode;
     panel.questBoardPanel.hidden = !questsMode;
     if (chaptersMode) renderChapters();
     else if (activeChapterSession) {
+      // Leaving through the dock ends the session like Save & exit, so an unsolved miss still counts.
       const exitingSession = activeChapterSession;
       activeChapterSession = null;
       activeChapterId = null;
       activeChapterReturnDock = null;
+      chapterCelebration = "";
       exitingSession.exit();
+      resetChapterQuestion();
     }
     if (questsMode) renderQuestBoard();
     const petsMode = dockId === "pets";
@@ -2707,8 +3094,7 @@ export function createAcademyShell({
     const wardrobeMode = dockId === "wardrobe";
     if (!wardrobeMode) coloringOpen = false;
     const coloringMode = wardrobeMode && coloringOpen;
-    panel.hero.hidden = wardrobeMode || petsMode || gymnasticsMode || questsMode;
-    panel.quickPaths.hidden = wardrobeMode || petsMode || gymnasticsMode || questsMode;
+    syncChapterFocus();
     panel.wardrobePanel.hidden = !wardrobeMode || coloringMode;
     panel.coloringPanel.hidden = !coloringMode;
     if (coloringMode) renderColoring();
@@ -2860,12 +3246,14 @@ export function createAcademyShell({
   function handleChange(event) {
     const petAppearance = event.target?.closest?.('[data-pet-action="appearance"]');
     if (petAppearance && root.contains(petAppearance) && petCollectionService) {
+      const focusTarget = describePetControl(petAppearance);
       try {
         petCollectionService.setAppearancePalette(petAppearance.dataset.petId, petAppearance.value);
         renderPetCollection("A fresh look! Your companion's appearance has been saved.");
       } catch (error) {
         renderPetCollection(error?.message || "That appearance could not be saved.");
       }
+      focusPetControl(focusTarget);
       return;
     }
     const templateSelect = event.target?.closest?.("[data-coloring-template]");
@@ -2953,6 +3341,8 @@ export function createAcademyShell({
   root.addEventListener("keydown", handleDialogKeydown);
   importInput.addEventListener("change", handleFileChange);
   const unsubscribe = store.subscribe((state, action) => {
+    // An imported save from an older version catches up on its companions and outfits.
+    if (action.type === "app/state-restored") chapterRuntimeService?.restoreCompletionUnlocks?.();
     if (action.type === "app/state-restored" && coloringService) {
       coloringService.restoreFromStore();
       coloringOpen = false;

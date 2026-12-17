@@ -3,7 +3,9 @@ import assert from "node:assert/strict";
 import { createGameStore } from "../src/core/state/createGameStore.js";
 import { createInitialGameState, mergeGameStateDefaults } from "../src/core/state/actions.js";
 import { gameConfig } from "../src/config/gameConfig.js";
-import { createGymnasticsRoutine, createGymnasticsRoutineCatalog, defaultGymnasticsRoutines } from "../src/gameplay/gymnastics/gymnasticsCatalog.js";
+import {
+  createGymnasticsRoutine, createGymnasticsRoutineCatalog, defaultGymnasticsRoutines, isRoutineUnlocked
+} from "../src/gameplay/gymnastics/gymnasticsCatalog.js";
 import { createGymnasticsEngine } from "../src/gameplay/gymnastics/gymnasticsEngine.js";
 import { createInitialGymnasticsState, selectGymnasticsProgress } from "../src/gameplay/gymnastics/gymnasticsState.js";
 import { createGymnasticsActionDefinitions } from "../src/gameplay/gymnastics/gymnasticsActions.js";
@@ -60,14 +62,32 @@ function completeWithPerfectBeats(engine, startAt = 0) {
 }
 
 test("routine catalog registers a valid data-driven ribbon routine", () => {
-  assert.equal(routineCatalog.list().length, 1);
+  assert.equal(routineCatalog.list()[0], routine);
   assert.equal(routine.id, "routine.starlight-ribbon");
+  assert.equal(routine.unlockChapterId, null);
   assert.equal(routine.bpm, 96);
   assert.equal(routine.countInBeats, 4);
   assert.ok(routine.tracePath.length >= 2);
   assert.ok(routine.beatCheckpoints.length >= 2);
   assert.equal(routineCatalog.get(routine.id), routine);
   assert.equal(routineCatalog.has("routine.unknown"), false);
+});
+
+test("every routine is valid, and the later ones open as chapters are completed", () => {
+  const routines = routineCatalog.list();
+  assert.deepEqual(routines.map((entry) => entry.id), [
+    "routine.starlight-ribbon", "routine.lyre-arcs", "routine.beam-zigzag", "routine.tidal-spiral"
+  ]);
+  assert.deepEqual(routines.map((entry) => entry.unlockChapterId), [null, "chapter-02", "chapter-04", "chapter-08"]);
+  for (const entry of routines) {
+    const engine = createGymnasticsEngine({ routine: entry, config: gameConfig.gymnastics });
+    assert.equal(engine.start(0).stage, "count-in", entry.id + " should start with a count-in.");
+  }
+  const completed = new Set(["chapter-01", "chapter-02"]);
+  const unlocked = routines.filter((entry) => isRoutineUnlocked(entry, (id) => completed.has(id)));
+  assert.deepEqual(unlocked.map((entry) => entry.id), ["routine.starlight-ribbon", "routine.lyre-arcs"]);
+  assert.equal(isRoutineUnlocked(routines[3]), false);
+  assert.throws(() => createGymnasticsRoutine({ ...routine, unlockChapterId: "quest-02" }), /chapter-NN/);
 });
 
 test("routine definitions reject invalid identifiers, tempo, path points, and beat order", () => {

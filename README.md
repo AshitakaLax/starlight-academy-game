@@ -1,8 +1,65 @@
-# Starlight Academy — Source Project
+# Starlight Academy: Studio of Magic & Motion
 
 This repository is a modular JavaScript ES-module source project. The player-facing release is a **single self-contained HTML file** for desktop Chrome and Edge. The delivered file embeds its JavaScript, CSS, vector art, and JSON release data and does not require an internet connection or sibling asset files.
 
-## Current implementation scope
+## What is in the game
+
+Starlight Academy is a learning adventure for players around third grade. Ten chapters mix a short story, learning
+activities, challenges and a gymnastics routine. Twenty optional quests add extra practice. Everything runs from one HTML
+file, with no internet connection or installation.
+
+| Chapter | Learning focus | Keepsake | Optional quests |
+| --- | --- | --- | --- |
+| 1. The Lantern Tree's First Light | Skip counting, multiplication | Starlight Keepsake | The Firefly Gap Maze; The Moonberry Picnic Planner |
+| 2. Apollo's Musical Fractions | Fractions, equivalent fractions | Apollo's Harmony Medallion | The Fraction Family Outlier; Fractions in the Celestial Amphitheater |
+| 3. Spellbook of Spelling & Root Words | Prefixes, suffixes, roots | Lexicon Lantern | The Morphology Looking Glass; The Missing Word Library |
+| 4. Geometry on the Balance Beam | Shapes, symmetry, angles, perimeter, area | Geometry Star Pin | The Sky Gallery Shape Riddles; The Balance Beam Builders |
+| 5. Artemis and the Magical Habitats | Habitats, adaptations | Wildlife Compass | The Adaptation Pair Detective; The Ecosystem Cause Tracker |
+| 6. Demeter's Enchanted Greenhouse | Plant life cycles, what plants need | Sunrise Seed Satchel | The Life-Cycle Time Traveler; The Greenhouse Recipe Restorer |
+| 7. Athena's Logic & Word Wizardry | Parts of speech, main idea, inference | Athena's Quill of Clarity | The Grammar Twin Detective; The Evidence Matchmaker |
+| 8. Poseidon's Volume & Measurement Lab | Volume, mass, metric units, elapsed time | Poseidon's Tideglass | The Metric Mislabel Mystery; The Harbor Cargo Calculator |
+| 9. The Chimera's Multi-Step Challenge | Division, multi-digit arithmetic, multi-step problems | Chimera's Strategy Stone | The Chimera's Operation Blueprint; The Workshop Supply Planner |
+| 10. The Grand Starlight Championship | A balanced review of math, science and language arts | Grand Starlight Crown | The Starlight Skill Matchmaker; The Grand Constellation Planner |
+
+Each chapter unlocks after the one before it, and its two quests unlock with it. Quests never block the next chapter.
+
+- **Learning that adapts.** New players start at the Core tier with no placement test. Each skill moves between
+  Foundation, Core and Stretch on its own, based on the player's last five answers. A wrong answer is named in the
+  feedback and cannot be chosen twice. Professor Hoot offers three stages of hints and a fresh example of the same
+  skill. Wrong choices are based on common mistakes, so they show what a player misunderstood.
+- **Forgiving progress.** There is no failing. Activities can be skipped, a chapter can be left at any point and
+  resumed, and replays only ever improve a personal best. Each keepsake is earned once.
+- **Companions.** Pegasus starts the journey. Phoenix joins after Chapter 2 and Nymph Kitten after Chapter 5. Each
+  has its own looks, care progress and ability. Care is optional and never decays. The animated pets breathe, blink,
+  flutter and wag; they chomp a treat, wiggle under the brush and flip for the ribbon, and tapping one says hi.
+- **Gymnastics studio.** Trace a ribbon path, then tap along to the beat. There are four routines: the Starlight
+  Ribbon Waltz from the start, then Apollo's Lyre Arcs, the Balance Beam Zigzag and Poseidon's Tidal Spiral after
+  Chapters 2, 4 and 8.
+- **Wardrobe and coloring studio.** Star Gems from chapters and quests buy outfits, headwear, shoes and accessories.
+  Chapters 1 and 10 award their own outfits. The coloring studio paints your own garment designs.
+- **Quest Board.** Every chapter and quest with its status, star rating and skills, plus a shelf of all 30 keepsakes.
+- **Comfort and access.** Larger text, reduced motion, separate music and effects volumes, and optional read-aloud
+  narration. Every spoken instruction is also on screen. Keyboard shortcuts work alongside the mouse.
+- **Saves.** Progress saves automatically in the browser. Settings can export a JSON backup and import one.
+
+## Quick start
+
+To play, build the game (below) and open `dist/starlight-academy.html` in desktop Chrome or Edge.
+
+To develop, use Node.js 20 or newer:
+
+~~~sh
+npm ci            # install the locked build dependencies
+npm run check     # syntax-check every script in src/, tests/, build/ and scripts/
+npm test          # the Node regression suite
+npm run build     # write and validate dist/starlight-academy.html
+~~~
+
+## Implementation status
+
+The plan is in `detailed_implementation_plan.md`, and `implementation_ledger.md` records each step's acceptance
+criteria and evidence. `[x]` marks a completed step; `[~]` marks a step that is implemented and covered by automated
+tests but still awaits desktop-browser or learner verification.
 
 - [x] STEP-01 — Modular source foundation and interface boundaries
 - [~] STEP-02 — Build pipeline implemented; npm install/check/test/build pass per user; manual local launch in Chrome and Edge remains to be confirmed
@@ -38,8 +95,8 @@ This repository is a modular JavaScript ES-module source project. The player-fac
 - [~] STEP-32 — Chapter 1 side quests: optional Firefly Gap Maze skip-counting mastery extension and Moonberry Picnic Planner multiplication application; separate tiered generators, Professor Hoot hints, completion/replay records, Chapter 1 unlock, and once-only quest rewards implemented; live browser/learner validation pending
 - [~] STEP-33 — Chapter 2 side quests: The Fraction Family Outlier mastery extension and Fractions in the Celestial Amphitheater story application; independent tiered generators, accessible fraction-bar models, Professor Hoot hints, Chapter 2 unlock gating, saved completion/replay records, and once-only rewards implemented; live browser/learner validation pending
 - [~] STEP-42 — Quest Board & Stars: all ten chapters and twenty optional quests appear with unlock/completion status, replay controls, skill mastery records, three-star personal-best scores, and lifetime-best preservation; regression tests cover replay improvements, save restoration, and once-only rewards; live browser/learner validation pending
-
-The current HTML includes the academy hub visual shell, five navigation destinations, the first ten playable chapters, accessible settings, text scaling, reduced motion, a layered student/Pegasus scene, synthesized audio and mixer controls, optional narrated guidance with visible captions, and local save backup controls. Chapter 1 connects its story scenes, tiered skip-counting and multiplication questions, staged Professor Hoot hints, the existing gymnastics routine, save-backed checkpoints, a once-only currency reward, and the chapter-exclusive Comet Dance Dress unlock. Chapter 2 adds Apollo's fraction mosaics and equivalent-fraction challenge, accessible segmented fraction bars, tiered deterministic questions, fraction-specific Professor Hoot demonstrations, a Chapter 1 prerequisite, resumable checkpoints, and a once-only Harmony Medallion reward. Chapter 3 adds a curated 17-word lexicon, prefix and suffix word-building stations, sentence-context potion clues, an explicit final-e spelling note for reusable, three-stage Professor Hoot demonstrations, a Chapter 2 prerequisite, resumable checkpoints, and a once-only Lexicon Lantern reward. Chapter 4 adds tiered shape-property and symmetry questions, measured angle diagrams, rectangle perimeter and area grids, geometry-specific Professor Hoot demonstrations, a Chapter 3 prerequisite, resumable checkpoints, and a once-only Geometry Star Pin reward. Chapter 5 adds a six-creature wildlife field guide, biome matching, structural and behavioral adaptation classification, survival-purpose questions, ecosystem connections, habitat-specific Professor Hoot demonstrations, a Chapter 4 prerequisite, resumable checkpoints, and a once-only Wildlife Compass reward. Chapter 6 adds a five-stage flowering-plant life cycle, tiered next-stage sequencing, scenario-based greenhouse resource choices, a photosynthesis challenge that distinguishes sunlight, water, and carbon dioxide inputs from oxygen and mineral nutrients, plant-specific Professor Hoot demonstrations, a Chapter 5 prerequisite, resumable checkpoints, and a once-only Sunrise Seed Satchel reward. Chapter 7 adds curated grammar sentences for nouns, verbs, adjectives, and adverbs, short reading passages with passage-specific main-idea and inference answer keys, accessible highlighted-word and reading cards, Athena-specific Professor Hoot demonstrations, a Chapter 6 prerequisite, resumable checkpoints, and a once-only Athena's Quill of Clarity reward. Chapter 8 adds graduated-beaker volume readings, balanced gram-weight mass problems, verified metric conversions for length/capacity/mass, elapsed-time questions using start and finish times, accessible measurement visuals, Poseidon-specific Professor Hoot demonstrations, a Chapter 7 prerequisite, resumable checkpoints, and a once-only Poseidon's Tideglass reward. Chapter 9 adds exact equal-sharing division, tiered multi-digit addition/subtraction/multiplication, curated multi-step word problems with independently verified operation sequences, accessible division/calculation/story cards, Chimera-specific Professor Hoot demonstrations, a Chapter 8 prerequisite, resumable checkpoints, and a once-only Chimera's Strategy Stone reward. Chapter 10 adds a balanced 12-event cumulative sampler with four mathematics, four science, and four language-arts questions, reusing each activity's established question generator and Professor Hoot hints. Its finale includes the Starlight Ribbon routine, a live showcase of the academy character, equipped wardrobe, active companion and care progress, saved gymnastics score, a Chapter 9 prerequisite, resumable checkpoints, and the once-only Grand Starlight Crown. Two optional Chapter 1 side quests now extend the main adventure without adding required steps: the Firefly Gap Maze strengthens skip-counting with missing interior terms, and the Moonberry Picnic Planner applies multiplication to equal-group stories. Each has its own tiered generator, Professor Hoot hints, saved completion/replay history, and once-only reward. Two optional Chapter 2 quests also extend Apollo's fraction adventures without adding required steps: The Fraction Family Outlier spots a non-equivalent tile among matching fractions, and Fractions in the Celestial Amphitheater turns music, ribbon, tart, and star-chart stories into fractions of a whole. Both include tiered generators, accessible fraction bars, Professor Hoot hints, independent progress, and once-only rewards. Two optional Chapter 3 quests extend the spellbook lessons: The Morphology Looking Glass asks learners to analyze curated prefix/root/suffix structures, and The Missing Word Library applies word meanings and sentence context to restore missing words. Both use the 17-word curated lexicon, tiered deterministic generators, three-stage Professor Hoot hints, independent saved progress, and once-only rewards. Two optional Chapter 4 quests extend the geometry adventure: The Sky Gallery Shape Riddles combines side, angle, and symmetry clues to identify shapes, and The Balance Beam Builders applies perimeter and area to practical platform stories. Both include tiered deterministic questions, geometry visuals, three-stage Professor Hoot hints, independent saved progress, and once-only rewards. Two optional Chapter 5 quests extend Artemis's sanctuary investigations: The Adaptation Pair Detective identifies animals from two matching field observations, while The Ecosystem Cause Tracker infers animal actions from recorded habitat effects. Both use the curated habitat lexicon, tiered deterministic generators, three-stage Professor Hoot hints, saved progress, and once-only rewards. Two optional Chapter 6 quests extend Demeter's greenhouse: The Life-Cycle Time Traveler reasons backward from a plant stage, and The Greenhouse Recipe Restorer completes partially filled photosynthesis recipes from greenhouse clues. Both use curated plant-science data, tiered deterministic questions, distinct Professor Hoot hints, independent saved progress, and once-only rewards. Two optional Chapter 7 quests extend Athena's language library: The Grammar Twin Detective compares highlighted words from separate sentences to find their shared part of speech, while The Evidence Matchmaker selects the strongest text detail for a stated inference. Both use the curated grammar and reading banks, tiered deterministic questions, dedicated Professor Hoot hints, independent saved progress, and once-only rewards. Two optional Chapter 8 quests extend Poseidon's measurement lab: The Metric Mislabel Mystery audits four conversion cards to find one incorrect result, while The Harbor Cargo Calculator combines the measured masses of two separate objects for a shipment total. Both reuse the verified measurement lexicon, provide tiered deterministic questions and dedicated Professor Hoot hints, and keep independent saved progress with once-only rewards. Two optional Chapter 9 quests extend the Chimera's puzzle workshop: The Chimera's Operation Blueprint asks learners to identify the correct order of operations from a curated story, while The Workshop Supply Planner applies tiered addition, multiplication, subtraction, and equal-sharing division to new supply scenarios. Both provide deterministic tiered questions, dedicated three-stage Professor Hoot hints, independent saved progress, checkpoint/resume/replay, and once-only rewards; Chapter 10 remains accessible without either optional quest. Two optional Chapter 10 quests complete the academy's twenty-quest collection: The Starlight Skill Matchmaker connects clues from mathematics, science, and language arts to the championship stars that use those skills, while The Grand Constellation Planner calculates the missing or replacement selections needed to balance four stars in each subject. Both use tiered deterministic questions, dedicated Professor Hoot hints, independent saved progress, safe checkpoint/replay, and once-only rewards; neither changes the required championship sequence. The Pet and Wardrobe studios remain available alongside the chapters.  This is an integration prototype, not yet the completed game. Curriculum services begin new players at Core without a placement quiz and retain independent skill tiers as evidence accumulates. The hint framework offers activity-authored nudges, strategies, and Professor Hoot demonstrations, with retry or parallel-question recovery and no hint-based completion gate. The economy keeps Star Gems spendable and Starlight Sparkles achievement-only; reward claims are one-time or replay-capped, and shop items use catalog-defined Star Gem prices. The wardrobe includes starter equipment, chapter-locked cosmetics, optional Star Gem purchases, and a saved inventory/equipment panel. Its Coloring Studio adds clipped garment painting, stamps, undo/redo, confirmed reset, live preview, and compact save-backed designs. The Pets destination now contains a saved three-companion collection with independent unlocks and appearances, optional treat feeding, sparkle grooming, ribbon play, and positive-only care and bond progression; live palette changes repaint the animated pet character and survive save/restore; their unique care abilities follow the active companion without stacking or changing educational difficulty or answer correctness. Pegasus, Phoenix, and Nymph Kitten each appear as an animated little character, with a distinct happy reaction to treats, grooming, and ribbon play. The Gymnastics Studio now includes a playable ribbon-tracing and rhythm routine with independent saved scores and forgiving, non-failing beat timing. The chapter runtime supports chapter-owned activity sequences, prerequisite gating, resumable checkpoints, safe exits, replays, and one-time chapter reward claims. The chapter registry currently contains Chapters 1–10; 20 of 20 optional side quests are playable; all optional quest content is implemented. Shared startup and test-time content validation checks all 30 adventures, curriculum links, unique IDs, registered generators, hints, skill IDs, and reward sources. The Quest Board & Stars destination brings all 30 adventures together with live unlock and completion status, saved skill mastery records, replay actions, three-star personal-best scores, and a lifetime-best record that lower replays cannot overwrite. Chapter and quest reward claims continue to obey their registered replay caps.
+- [~] STEP-49 — Review and play-experience pass: answer feedback and learning-evidence fixes, mistake-based distractors, chapter-unlocked companions and gymnastics routines, a fix for replays locking later chapters, a live hub and completion screen, a keepsake shelf, and a larger wardrobe shop; automated tests and Chromium browser QA pass; Chrome/Edge and learner playtests pending
+- [~] STEP-50 — Playful companions: redrawn Pegasus, Phoenix and Nymph Kitten with expressive faces, idle life, a reaction for each care moment, a Say hi greeting and hub tricks; worn adornments move with the pet; reduced motion keeps still pictures; automated tests and Chromium browser QA pass; human visual review pending
 
 ## Source layout
 
@@ -59,7 +116,8 @@ src/
   side-quests/             Data-driven optional quest definitions and registry
   rendering/               Canvas scenes, sprites, animation and effects
   ui/
-    createAcademyShell.js  Responsive hub, settings dialog and save controls
+    createAcademyShell.js  Responsive hub, chapter play, studios, settings dialog and save controls
+    chapterMessages.js     Player-facing wording for feedback, unlocks, rewards and the next step
     uiPreferences.js       Accessible presentation preference selectors
     screens/               Semantic DOM screens and controls
     styles.css             CSS embedded in the final HTML
@@ -71,7 +129,7 @@ build/
   index.template.html      HTML shell with inline CSS/JS insertion points
 
 tests/                     Node built-in tests for foundation, state, save, input, UI, audio/narration, curriculum, hints, Chapters 1–10, Side Quests 1–20, rendering, build, and integrated academy playthroughs
-scripts/                   Offline packaged-browser QA for Chrome and Edge
+scripts/                   Syntax check, offline packaged-browser QA for Chrome and Edge, release packaging
 dist/                       Generated, git-ignored HTML deliverable
 ~~~
 
@@ -122,10 +180,10 @@ See src/core/save/README.md for the persistence API and migration rules.
 
 ## Development setup
 
-Requires Node.js 20 or newer.
+Requires Node.js 20 or newer. Dependencies are locked in `package-lock.json`; `npm ci` installs exactly those versions.
 
 ~~~sh
-npm install
+npm ci
 npm run check
 npm test
 npm run build
@@ -137,7 +195,7 @@ The build creates:
 dist/starlight-academy.html
 ~~~
 
-The GitHub Actions workflow in `.github/workflows/ci.yml` runs the syntax check, Node regression suite, and standalone HTML build on pushes to the implementation branch or `main`, and on pull requests targeting `main`. A Windows browser-QA job also opens the built HTML by its local `file://` URL in branded Google Chrome and Microsoft Edge with network access disabled, then exercises chapter play, hints, quest unlocks, companion care, wardrobe purchases, save export/import, and restored progress.
+The GitHub Actions workflow in `.github/workflows/ci.yml` installs the locked dependencies with `npm ci`, then runs the syntax check, Node regression suite, standalone HTML build and release packaging on Node.js 20 and 22. It runs on pushes to the implementation branch or `main` and on pull requests targeting `main`; a newer push cancels the older run. A Windows browser-QA job also opens the built HTML by its local `file://` URL in branded Google Chrome and Microsoft Edge with network access disabled, then exercises chapter play, hints, quest unlocks, companion care, wardrobe purchases, save export/import, and restored progress.
 
 Open that file locally in desktop Chrome or Edge. The packaging validator rejects external script references, stylesheet links, remote resource URLs, unexpanded template placeholders, and missing application mount points. The generated dist/ directory is intentionally excluded from source control.
 
@@ -178,7 +236,7 @@ For Microsoft Edge, use `BROWSER_CHANNEL=msedge` and install it with `python -m 
 The current source release version is **0.1.0**. Create the standalone game and complete release folder with:
 
 ~~~sh
-npm install
+npm ci
 npm run check
 npm test
 npm run package

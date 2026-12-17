@@ -157,7 +157,7 @@ export const chapterOneDefinition = createChapterDefinition({
       description: "Three lanterns need a spark. Solve one equal-groups puzzle for each lantern; hints and retries are always welcome.",
       activityId: "chapter-01.multiplication-challenge",
       skillIds: ["math.multiplication"],
-      metadata: { questionCount: 3, challengeLabel: "Lanterns lit", successText: "All three lanterns shine together. Your equal-groups thinking did it!" }
+      metadata: { questionCount: 3, challengeLabel: "Lanterns lit", correctText: "Lantern lit!", successText: "All three lanterns shine together. Your equal-groups thinking did it!" }
     },
     {
       id: "chapter-01.ribbon-dance",

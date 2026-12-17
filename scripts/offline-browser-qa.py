@@ -170,7 +170,7 @@ def main() -> None:
                 "The first two optional quests are missing from the Quest Board.")
         require("Ready to begin" in quests_text,
                 "Chapter 1 side quests did not unlock.")
-        require("Complete Chapter 02 to unlock" in quests_text,
+        require("Complete Chapter 2 to unlock" in quests_text,
                 "Chapter 2 quest gating is not shown.")
 
         click_button(page, "Pets")
@@ -190,11 +190,20 @@ def main() -> None:
         ).first.evaluate("(element) => getComputedStyle(element).fill")
         require(rendered_primary == "rgb(217, 213, 242)",
                 "The Pegasus artwork did not repaint with its Twilight palette.")
+        say_hi = page.get_by_role("button", name="Say hi to Pegasus")
+        require(say_hi.count() == 1, "The active companion has no Say hi button.")
+        say_hi.click(timeout=5_000)
+        page.wait_for_timeout(150)
+        require("Pegasus" in page.locator("[data-pet-collection-status]").inner_text()
+                and pegasus_character.locator(".pet-character-art").get_attribute("data-reaction") == "pat",
+                "Saying hi did not greet the companion with its reaction.")
         click_button(page, "Give a treat")
         pet_text = page.locator("body").inner_text()
         require("Treat feeding · 25%" in pet_text
                 and "Friendship 5 · Care moments 1" in pet_text,
-                "Companion care did not update care and friendship progress.")
+                "Companion care did not update care and friendship progress, or saying hi changed it.")
+        require(page.evaluate("() => document.activeElement?.dataset?.careType") == "feeding",
+                "Keyboard focus did not stay on the care button after the collection refreshed.")
 
         click_button(page, "Wardrobe")
         require("Comet Dance Dress" in page.locator("body").inner_text(),
@@ -319,6 +328,29 @@ def main() -> None:
                 and "Ready to begin" in restored_quest_text,
                 "Quest unlock state did not survive browser restoration.")
 
+        # Leaving a chapter through the dock must still record a missed answer.
+        click_button(restored_page, "Chapters")
+        click_button(restored_page, "Replay chapter")
+        click_button(restored_page, "Continue the story")
+        for _ in range(8):
+            if restored_page.locator('[data-answer-state="tried"]').count():
+                break
+            open_answers = restored_page.locator("[data-chapter-answer]:not([disabled])")
+            require(open_answers.count() > 0, "The replayed learning activity offered no answers.")
+            open_answers.first.click(timeout=5_000)
+            restored_page.wait_for_timeout(150)
+        require(restored_page.locator('[data-answer-state="tried"]').count() == 1,
+                "The replayed learning activity did not mark a missed answer.")
+        click_button(restored_page, "Pets")
+        restored_page.wait_for_timeout(1_000)
+        dock_exit_save = json.loads(restored_page.evaluate(
+            "(key) => window.__academyQASaveValues.get(key)", STORAGE_KEY
+        ))
+        dock_exit_evidence = dock_exit_save.get("state", {}).get("curriculum", {}).get("evidence", [])
+        require(any(record.get("activityId") == "chapter-01.skip-counting"
+                    and record.get("correct") is False for record in dock_exit_evidence),
+                "Leaving a chapter through the dock lost the missed answer's evidence.")
+
         require(not browser_errors, "Uncaught browser errors: " + " | ".join(browser_errors))
         require(not restored_errors, "Uncaught errors after restore: " + " | ".join(restored_errors))
         require(not console_errors, "Browser console errors: " + " | ".join(console_errors[:10]))
@@ -336,9 +368,11 @@ def main() -> None:
             "quests_registered": 20,
             "chapter_1_completed": True,
             "hint_stage_rendered": 1,
+            "pet_greeting": True,
             "pet_care_restored": True,
             "hero_companion_restored": True,
             "wardrobe_purchase_restored": True,
+            "dock_exit_miss_recorded": True,
             "backup_export_import": True,
         }, indent=2))
         restored_context.close()

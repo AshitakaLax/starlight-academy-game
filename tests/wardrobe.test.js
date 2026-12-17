@@ -40,9 +40,9 @@ function createHarness({ starGems = 0 } = {}) {
 test("wardrobe catalog defines stable item IDs, four equipment slots, and immutable cosmetics", () => {
   const catalog = createWardrobeCatalog(defaultWardrobeItems);
   assert.deepEqual(WARDROBE_SLOTS, ["head", "outfit", "footwear", "accessory"]);
-  assert.equal(catalog.list().length, 9);
+  assert.equal(catalog.list().length, 23);
   assert.equal(catalog.get("wardrobe.starlight-tiara").slot, "head");
-  assert.equal(catalog.listBySlot("outfit").length, 3);
+  assert.equal(catalog.listBySlot("outfit").length, 7);
   assert.ok(Object.isFrozen(catalog.get("wardrobe.starlight-tiara")));
   assert.ok(Object.isFrozen(catalog.get("wardrobe.starlight-tiara").acquisition));
   assert.throws(() => catalog.register(defaultWardrobeItems[0]), /already registered/);
@@ -236,4 +236,29 @@ test("wardrobe catalog IDs and inventory lookup remain safe for unknown identifi
   assert.equal(harness.wardrobeCatalog.get("wardrobe.unknown"), null);
   assert.equal(selectWardrobeOwnership(harness.store.getState(), "wardrobe.unknown"), null);
   assert.equal(selectEquippedItem(harness.store.getState(), "unknown-slot"), null);
+});
+
+test("the shop is a real use for the Star Gems the academy awards", async () => {
+  const { createAcademyContentRegistries } = await import("../src/validation/academyContent.js");
+  const { rewardRegistry, chapterCatalog } = createAcademyContentRegistries();
+  const catalog = createWardrobeCatalog(defaultWardrobeItems);
+  const earnable = chapterCatalog.list()
+    .flatMap((entry) => entry.majorRewardIds)
+    .reduce((total, rewardId) => total + rewardRegistry.get(rewardId).starGems, 0);
+  const shop = catalog.list().filter((item) => item.acquisition.type === "purchase");
+  const shopTotal = shop.reduce((total, item) => total + item.acquisition.priceStarGems, 0);
+  const firstTwoRewards = ["chapter-01", "chapter-02"].reduce((total, id) =>
+    total + rewardRegistry.get(chapterCatalog.get(id).majorRewardIds[0]).starGems, 0);
+
+  assert.ok(shopTotal >= earnable / 2, "The shop should take at least half of the gems a player can earn.");
+  assert.ok(shopTotal <= earnable, "A player who finishes everything should be able to buy the whole shop.");
+  assert.ok(shop.some((item) => item.acquisition.priceStarGems <= firstTwoRewards / 2),
+    "Something should be affordable after Chapter 1.");
+  for (const slot of WARDROBE_SLOTS) {
+    assert.ok(shop.some((item) => item.slot === slot && item.acquisition.priceStarGems <= firstTwoRewards / 2),
+      "Something for the " + slot + " slot should be affordable within the first chapters.");
+  }
+  for (const item of catalog.list().filter((entry) => ["chapter", "quest"].includes(entry.acquisition.type))) {
+    assert.ok(chapterCatalog.has(item.acquisition.sourceId), item.id + " names an unknown source.");
+  }
 });

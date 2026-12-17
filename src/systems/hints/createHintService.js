@@ -1,4 +1,5 @@
 import { createProfessorHootDemonstration } from "./hintDefinitions.js";
+import { pickFreshQuestion, questionContentKey } from "../curriculum/questionAttempt.js";
 
 function isPlainObject(value) {
   if (value === null || typeof value !== "object") return false;
@@ -210,10 +211,15 @@ export function createHintService({
     if (session.completed) throw new Error("A completed question cannot be replaced with a parallel question.");
     const activity = activityRegistry.get(session.question.activityId);
     session.parallelCount += 1;
-    const seed = String(session.question.seed) + ":parallel:" + session.parallelCount;
-    const question = questionGeneratorRegistry.generate(activity, {
-      seed,
-      tier: session.question.tier
+    // A "fresh example" must look different from the question it replaces,
+    // even when the activity's curated pool is small.
+    const baseSeed = String(session.question.seed) + ":parallel:" + session.parallelCount;
+    const originalKey = questionContentKey(session.question);
+    const question = pickFreshQuestion({
+      generate: (seed) => questionGeneratorRegistry.generate(activity, { seed, tier: session.question.tier }),
+      seeds: Array.from({ length: 12 }, (_, index) => index === 0 ? baseSeed : baseSeed + ":" + index),
+      askedKeys: [originalKey],
+      lastKey: originalKey
     });
     getOrCreateSession(question);
     return freezeRecursively({

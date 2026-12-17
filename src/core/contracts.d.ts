@@ -434,6 +434,8 @@ export interface PetDefinition {
   readonly symbol: string;
   readonly order: number;
   readonly starter: boolean;
+  /** The chapter whose completion unlocks this companion; null for a starter. */
+  readonly unlockChapterId: string | null;
   readonly appearancePalettes: readonly Readonly<{
     id: string;
     label: string;
@@ -478,6 +480,7 @@ export interface PetCollectionService {
   getSnapshot(): PetCollectionSnapshot;
   getPet(petId: string): Readonly<{ definition: PetDefinition; ability: PetAbilityDefinition | null; active: boolean } & PetProgress> | null;
   unlockPet(petId: string, sourceId: string): Readonly<{ unlocked: boolean; changed: boolean; reason: string; petId: string; unlockSource: string | null }>;
+  unlockSource(sourceId: string): Readonly<{ sourceId: string; unlockedPetIds: readonly string[]; alreadyUnlockedPetIds: readonly string[]; count: number }>;
   selectActivePet(petId: string): Readonly<{ changed: boolean; activePetId: string; pet: (Readonly<{ definition: PetDefinition; ability: PetAbilityDefinition | null; active: boolean } & PetProgress>) | null }>;
   setAppearancePalette(petId: string, paletteId: string): Readonly<{ changed: boolean; pet: (Readonly<{ definition: PetDefinition; ability: PetAbilityDefinition | null; active: boolean } & PetProgress>) | null }>;
   performCare(petId: string, careType: PetCareType): PetCareProgressResult;

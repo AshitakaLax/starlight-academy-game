@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createPetCharacterMarkup, createPetCharacterPresentation } from "../src/ui/petCharacter.js";
+import { createPetCharacterMarkup, createPetCharacterPresentation, describePetGreeting } from "../src/ui/petCharacter.js";
 import { createGameStore } from "../src/core/state/createGameStore.js";
 import { createInitialGameState } from "../src/core/state/actions.js";
 import { createPetCatalog, defaultPetDefinitions } from "../src/gameplay/pets/petCatalog.js";
@@ -33,11 +33,72 @@ test("each companion receives its own animated SVG character", () => {
   }
 });
 
-test("care interactions select distinct temporary character reactions", () => {
-  for (const reaction of ["feeding", "grooming", "play"]) {
+test("care interactions and saying hi select distinct temporary character reactions", () => {
+  for (const reaction of ["feeding", "grooming", "play", "pat"]) {
     const markup = createPetCharacterMarkup({ species: "pegasus", palette, reaction });
     assert.ok(markup.includes('data-reaction="' + reaction + '"'));
+    assert.ok(markup.includes("pet-character-effect--" + reaction));
   }
+});
+
+test("every companion has a face that can blink, smile and open its mouth", () => {
+  for (const species of ["pegasus", "phoenix", "nymph-kitten"]) {
+    const markup = createPetCharacterMarkup({ species, palette });
+    for (const part of [
+      "pet-character-rig", "pet-character-body", "pet-character-head", "pet-character-tail",
+      "pet-character-eyes-open", "pet-character-eyes-happy", "pet-character-mouth-open",
+      "pet-character-mouth-closed", "pet-character-ambient", "pet-character-mote"
+    ]) {
+      assert.match(markup, new RegExp('class="(?:[^"]* )?' + part + '[ "]'), species + " is missing " + part);
+    }
+    // The browser QA reads the body's first ellipse to check that palettes repaint the character.
+    const body = markup.slice(markup.indexOf('class="pet-character-body"'));
+    assert.match(body, /^[^]*?<ellipse [^>]*fill="var\(--pet-primary\)"/);
+    assert.ok(body.indexOf("<ellipse") < body.indexOf('class="pet-character-head"'));
+  }
+});
+
+test("animated parts never carry the SVG transform that positions them", () => {
+  // A CSS animation's transform replaces the element's own transform attribute,
+  // which once threw the neck pendant into the top-left corner.
+  const animated = /class="[^"]*pet-character-(?:rig|body|head|wing|tail|ear|crest|eyes-open|mote|fx|accessory)\b[^"]*"/;
+  for (const species of ["pegasus", "phoenix", "nymph-kitten"]) {
+    const markup = createPetCharacterMarkup({
+      species,
+      palette,
+      accessories: [{ slot: "head", theme: "golden" }, { slot: "accessory", theme: "rose" }]
+    });
+    const tags = markup.match(/<[a-z]+ [^>]*>/g);
+    const animatedTags = tags.filter((tag) => animated.test(tag));
+    assert.ok(animatedTags.length > 10, species + " has animated parts");
+    for (const tag of animatedTags) assert.doesNotMatch(tag, / transform="/, tag);
+  }
+});
+
+test("worn accessories ride inside the moving character, with headwear on the head", () => {
+  for (const species of ["pegasus", "phoenix", "nymph-kitten"]) {
+    const markup = createPetCharacterMarkup({
+      species,
+      palette,
+      accessories: [{ slot: "head", theme: "golden" }, { slot: "accessory", theme: "rose" }]
+    });
+    const body = markup.indexOf('class="pet-character-body"');
+    const head = markup.indexOf('class="pet-character-head"');
+    const effects = markup.indexOf('class="pet-character-effects"');
+    const headwear = markup.indexOf('data-pet-accessory="head"');
+    const necklace = markup.indexOf('data-pet-accessory="accessory"');
+    assert.ok(head < headwear && headwear < effects, species + " headwear sits in the head group");
+    assert.ok(body < necklace && necklace < effects, species + " necklace sits in the body group");
+  }
+});
+
+test("saying hi cycles through friendly greetings", () => {
+  const greetings = [0, 1, 2, 3].map((count) => describePetGreeting("Phoenix", count));
+  assert.equal(new Set(greetings).size, 4);
+  for (const greeting of greetings) assert.match(greeting, /^Phoenix .+!$/);
+  assert.equal(describePetGreeting("Phoenix", 4), greetings[0]);
+  assert.equal(describePetGreeting("Phoenix", -1), greetings[0]);
+  assert.equal(describePetGreeting("Phoenix", Number.NaN), greetings[0]);
 });
 
 test("unknown species are rejected and unsafe palette values fall back to defaults", () => {

@@ -1,4 +1,5 @@
 import { getSkillDefinition } from "../../systems/curriculum/skillRegistry.js";
+import { hasCompletedChapter } from "./chapterRuntimeState.js";
 
 function freezeRecursively(value) {
   if (value && typeof value === "object" && !Object.isFrozen(value)) {
@@ -67,6 +68,7 @@ export function buildQuestBoardSnapshot({ progressionEntries, state = {} } = {})
       questType: entry.questType ?? null,
       prerequisiteChapterId,
       status: getEntryStatus(entry),
+      completedOnce: hasCompletedChapter(progress),
       currentActivityIndex: progress.currentActivityIndex ?? 0,
       activityCount: entry.activities?.length ?? 0,
       completedRuns: Number.isSafeInteger(progress.completedRuns) ? progress.completedRuns : 0,

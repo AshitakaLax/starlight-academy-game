@@ -1,6 +1,15 @@
 # Gymnastics gameplay — STEP-19
 
-The Gymnastics Studio now has a complete first routine, **Starlight Ribbon Waltz**, and a deterministic, data-driven routine engine.
+The Gymnastics Studio has four routines and a deterministic, data-driven routine engine:
+
+| Routine | Opens | Tempo | Character |
+| --- | --- | --- | --- |
+| Starlight Ribbon Waltz | From the start | 96 bpm | A looping ribbon and a steady beat |
+| Apollo's Lyre Arcs | After Chapter 2 | 88 bpm | One long arc, with rests between some beats |
+| Balance Beam Zigzag | After Chapter 4 | 100 bpm | Sharp corners and a steady beat |
+| Poseidon's Tidal Spiral | After Chapter 8 | 80 bpm | An inward spiral; the beat rises and rests |
+
+A routine may set `unlockChapterId`; `isRoutineUnlocked(routine, hasCompleted)` checks it against completed chapters. The studio's routine picker names the chapter for a locked routine and shows the best stars for an unlocked one. It is disabled while a routine is under way. Inside a chapter, the gymnastics activity uses the routine its `metadata.routineId` names, and the picker is hidden.
 
 ## Routine flow
 
@@ -22,7 +31,7 @@ The Gymnastics Studio now has a complete first routine, **Starlight Ribbon Waltz
 
 ## Module responsibilities
 
-- `gymnasticsCatalog.js` validates routine definitions and owns the starter routine data.
+- `gymnasticsCatalog.js` validates routine definitions, owns the routine data, and decides which routines are unlocked.
 - `gymnasticsEngine.js` owns preview/count-in/trace/rhythm/completion transitions and deterministic scoring.
 - `gymnasticsState.js` normalizes save-backed records.
 - `gymnasticsActions.js` validates completion actions and updates high-water personal bests.

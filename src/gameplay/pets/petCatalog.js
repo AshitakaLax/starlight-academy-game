@@ -1,6 +1,7 @@
 const PET_ID_PATTERN = /^pet\.[a-z][a-z0-9-]*$/;
 const SPECIES_PATTERN = /^[a-z][a-z0-9-]*$/;
 const HEX_COLOR_PATTERN = /^#[0-9a-fA-F]{6}$/;
+const CHAPTER_ID_PATTERN = /^chapter-[0-9]{2}$/;
 
 function isPlainObject(value) {
   if (value === null || typeof value !== "object") return false;
@@ -16,7 +17,7 @@ function freezeRecursively(value) {
 
 export function validatePetDefinition(input) {
   if (!isPlainObject(input) || Object.keys(input).some((key) =>
-    !["id", "species", "title", "description", "symbol", "order", "starter", "appearancePalettes", "defaultPaletteId"].includes(key))) {
+    !["id", "species", "title", "description", "symbol", "order", "starter", "unlockChapterId", "appearancePalettes", "defaultPaletteId"].includes(key))) {
     return "A pet definition contains unsupported fields.";
   }
   if (typeof input.id !== "string" || !PET_ID_PATTERN.test(input.id)) return "Pet ID must use the pet namespace.";
@@ -27,6 +28,12 @@ export function validatePetDefinition(input) {
   if (typeof input.symbol !== "string" || !input.symbol.trim() || input.symbol.length > 8) return "Pet symbol must be a short non-empty string.";
   if (!Number.isInteger(input.order) || input.order < 0 || input.order > 99) return "Pet order must be an integer from 0 to 99.";
   if (typeof input.starter !== "boolean") return "Pet starter must be a boolean.";
+  if (input.starter && input.unlockChapterId !== undefined && input.unlockChapterId !== null) {
+    return "A starter pet is unlocked from the start and cannot name an unlock chapter.";
+  }
+  if (!input.starter && (typeof input.unlockChapterId !== "string" || !CHAPTER_ID_PATTERN.test(input.unlockChapterId))) {
+    return "A pet that is not a starter must name the chapter that unlocks it.";
+  }
   if (!Array.isArray(input.appearancePalettes) || input.appearancePalettes.length < 1 || input.appearancePalettes.length > 8) {
     return "Each pet must have between one and eight appearance palettes.";
   }
@@ -63,6 +70,7 @@ export function createPetDefinition(input) {
     symbol: input.symbol,
     order: input.order,
     starter: input.starter,
+    unlockChapterId: input.starter ? null : input.unlockChapterId,
     appearancePalettes: input.appearancePalettes.map((palette) => ({
       id: palette.id,
       label: palette.label.trim(),
@@ -96,6 +104,11 @@ export function createPetCatalog(initialPets = []) {
   return Object.freeze({
     register,
     get(id) { return pets.get(id) ?? null; },
+    /** The companions that completing this chapter unlocks, in display order. */
+    listUnlockedBy(chapterId) {
+      return [...pets.values()].filter((pet) => pet.unlockChapterId === chapterId)
+        .sort((left, right) => left.order - right.order);
+    },
     has(id) { return pets.has(id); },
     list() { return [...pets.values()].sort((left, right) => left.order - right.order); }
   });
@@ -125,6 +138,7 @@ export const defaultPetDefinitions = Object.freeze([
     symbol: "🔥",
     order: 1,
     starter: false,
+    unlockChapterId: "chapter-02",
     defaultPaletteId: "sunrise",
     appearancePalettes: Object.freeze([
       Object.freeze({ id: "sunrise", label: "Sunrise", primaryColor: "#f4a45d", secondaryColor: "#c95850", accentColor: "#ffdf8a" }),
@@ -140,6 +154,7 @@ export const defaultPetDefinitions = Object.freeze([
     symbol: "🐈",
     order: 2,
     starter: false,
+    unlockChapterId: "chapter-05",
     defaultPaletteId: "lilac-grove",
     appearancePalettes: Object.freeze([
       Object.freeze({ id: "lilac-grove", label: "Lilac Grove", primaryColor: "#b5a3c9", secondaryColor: "#756589", accentColor: "#e6c98b" }),
