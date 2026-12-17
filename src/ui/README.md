@@ -18,3 +18,13 @@ UI components dispatch named actions or use injected services for browser file o
 ## Quest board
 
 The Quests destination uses the chapter runtime snapshot and curriculum evidence to show all required chapters and optional side quests. It presents prerequisite status, saved run counts, personal-best star ratings, and per-skill mastery state. Replays use the normal chapter session flow and configured reward-claim policies; side-quest launches return to the board when the player exits.
+
+## Hub, chapter play and completion
+
+- The hub hero names the player's next step from `buildAcademyJourney()`: the first new chapter in progress or unlocked, and its button starts or resumes it. Once every chapter is done it points to the Quest Board.
+- The side rail shows chapters, quests, stars and keepsakes earned, the next chapter, and each companion's state (with you, ready to play, or the chapter that brings it).
+- While a chapter session is open, the hero and quick paths are hidden (`data-chapter-active="true"` on the shell) so the activity sits at the top of the page.
+- Answer choices that were already tried are disabled, marked "✕" and labelled "already tried". Feedback names the chosen answer. An activity's `metadata.correctText` and `metadata.successText` are shown when a question or activity is solved.
+- The completion screen shows the run's stars as glyphs and as text, the keepsake with its gems and sparkles, new companions, outfits and gymnastics routines, and a "Start Chapter N" button for the next chapter, which receives focus.
+- The Quest Board ends with a keepsake shelf. Earned keepsakes are filled and say where they were earned; the rest say what to finish, so the state is never shown by color alone.
+- `chapterMessages.js` holds this wording as pure functions, tested in `tests/chapter-messages.test.js`.

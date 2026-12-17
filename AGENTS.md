@@ -35,11 +35,13 @@ The release currently targets ten chapters and twenty optional side quests. Chec
 
 ## 3. Development environment and commands
 
-Use Node.js 20 or newer and npm. Install dependencies with:
+Use Node.js 20 or newer and npm. Install the locked dependencies with:
 
 ```sh
-npm install --no-audit --no-fund
+npm ci --no-audit --no-fund
 ```
+
+`package-lock.json` is committed, and CI installs from it. When you change a dependency, run `npm install` and commit the updated lockfile with the change.
 
 Run the repository's verification commands after relevant changes:
 
@@ -51,7 +53,7 @@ npm run build
 
 What they do:
 
-- `npm run check` runs the configured JavaScript syntax checks for application, source, build, test, and release-script files.
+- `npm run check` runs `scripts/check-syntax.mjs`, which finds every `.js`, `.mjs` and `.cjs` file under `src/`, `tests/`, `build/` and `scripts/` and checks it with `node --check`. New files are covered without editing `package.json`.
 - `npm test` runs the Node.js built-in test suite (`node --test`).
 - `npm run build` creates and validates `dist/starlight-academy.html`, the single-file offline game.
 
