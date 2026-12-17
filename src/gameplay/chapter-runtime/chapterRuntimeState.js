@@ -48,6 +48,18 @@ function normalizeRun(run, chapter) {
   return createChapterRunRecord(activityResults, chapter);
 }
 
+/**
+ * True once a chapter has been finished at least once. A replay sets the
+ * chapter back to "in-progress", so unlocks and prerequisites must not read
+ * the status alone: a half-finished replay would lock every later chapter.
+ */
+export function hasCompletedChapter(progress) {
+  if (!progress || typeof progress !== "object") return false;
+  return progress.status === "completed"
+    || (Number.isSafeInteger(progress.completedRuns) && progress.completedRuns > 0)
+    || (progress.personalBest !== null && typeof progress.personalBest === "object");
+}
+
 export function createInitialChapterRuntimeState() {
   return { chapters: {} };
 }

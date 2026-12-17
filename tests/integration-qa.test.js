@@ -78,7 +78,8 @@ function createIntegrationHarness(storage = new MemoryStorage(), savedState = nu
     chapterCatalog: content.chapterCatalog,
     rewardRegistry: content.rewardRegistry,
     economyService,
-    wardrobeService
+    wardrobeService,
+    petCollectionService
   });
   const hintService = createHintService({
     activityRegistry: content.activityRegistry,
@@ -151,16 +152,21 @@ test("full academy journey integrates all chapters, optional quests, replay, rew
   assert.equal(chapterOneReplay.getSnapshot().completionReceipt.personalBest.scorePercent, 100);
   assert.equal(chapterOneReplay.getSnapshot().completionReceipt.rewards[0].reason, "already-claimed");
 
+  const unlockedCompanions = {};
   for (let number = 2; number <= 10; number += 1) {
     const id = "chapter-" + String(number).padStart(2, "0");
     const session = finishProgression(original.chapterRuntimeService, id);
     assert.equal(session.getSnapshot().isComplete, true, id + " should complete its full authored sequence.");
+    unlockedCompanions[id] = session.getSnapshot().completionReceipt.pets.unlockedPetIds;
   }
 
-  // Chapter-linked companions unlock only after their corresponding chapter
-  // milestones have been completed; all care tracks are positive-only.
-  assert.equal(original.petCollectionService.unlockPet("pet.phoenix", "chapter-02").unlocked, true);
-  assert.equal(original.petCollectionService.unlockPet("pet.nymph-kitten", "chapter-05").unlocked, true);
+  // Chapter-linked companions unlock when their chapter is completed, and
+  // only then; all care tracks are positive-only.
+  assert.deepEqual(unlockedCompanions["chapter-02"], ["pet.phoenix"]);
+  assert.deepEqual(unlockedCompanions["chapter-05"], ["pet.nymph-kitten"]);
+  assert.deepEqual(Object.entries(unlockedCompanions).filter(([, ids]) => ids.length).map(([id]) => id),
+    ["chapter-02", "chapter-05"]);
+  assert.equal(original.petCollectionService.getPet("pet.phoenix").unlockSource, "chapter-02");
   original.petCollectionService.setAppearancePalette("pet.phoenix", "ember");
   original.petCollectionService.setAppearancePalette("pet.nymph-kitten", "mossy-meadow");
   original.petCollectionService.selectActivePet("pet.phoenix");

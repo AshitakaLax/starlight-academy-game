@@ -312,3 +312,30 @@ test("changing the active pet does not change adaptive difficulty or answer corr
   assert.deepEqual(afterTier, beforeTier);
   assert.equal(afterAnswer, beforeAnswer);
 });
+
+test("every companion that is not a starter names the chapter that unlocks it", () => {
+  const catalog = createPetCatalog(defaultPetDefinitions);
+  assert.equal(catalog.get("pet.pegasus").unlockChapterId, null);
+  assert.equal(catalog.get("pet.phoenix").unlockChapterId, "chapter-02");
+  assert.equal(catalog.get("pet.nymph-kitten").unlockChapterId, "chapter-05");
+  assert.deepEqual(catalog.listUnlockedBy("chapter-02").map((pet) => pet.id), ["pet.phoenix"]);
+  assert.deepEqual(catalog.listUnlockedBy("chapter-03"), []);
+  const phoenix = defaultPetDefinitions.find((pet) => pet.id === "pet.phoenix");
+  assert.throws(() => createPetDefinition({ ...phoenix, unlockChapterId: undefined }), /must name the chapter/);
+  assert.throws(() => createPetDefinition({ ...phoenix, unlockChapterId: "quest-02" }), /must name the chapter/);
+  assert.throws(() => createPetDefinition({ ...defaultPetDefinitions[0], unlockChapterId: "chapter-01" }), /starter/);
+});
+
+test("unlocking a source grants its companions once and leaves the others locked", () => {
+  const { service } = harness();
+  const first = service.unlockSource("chapter-02");
+  assert.deepEqual(first.unlockedPetIds, ["pet.phoenix"]);
+  assert.equal(first.count, 1);
+  assert.equal(service.getPet("pet.phoenix").unlockSource, "chapter-02");
+  assert.equal(service.getPet("pet.nymph-kitten").unlocked, false);
+  const again = service.unlockSource("chapter-02");
+  assert.deepEqual(again.unlockedPetIds, []);
+  assert.deepEqual(again.alreadyUnlockedPetIds, ["pet.phoenix"]);
+  assert.equal(service.unlockSource("chapter-03").count, 0);
+  assert.throws(() => service.unlockSource(""), /source ID/);
+});

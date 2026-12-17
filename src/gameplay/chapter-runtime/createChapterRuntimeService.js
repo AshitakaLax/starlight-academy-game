@@ -1,4 +1,4 @@
-import { selectChapterRuntimeProgress } from "./chapterRuntimeState.js";
+import { hasCompletedChapter, selectChapterRuntimeProgress } from "./chapterRuntimeState.js";
 
 function freezeSnapshot(value) {
   if (value && typeof value === "object" && !Object.isFrozen(value)) {
@@ -10,7 +10,7 @@ function freezeSnapshot(value) {
 
 /** Coordinates ordered chapter activities, safe checkpoints, replays, and one-time rewards. */
 export function createChapterRuntimeService({
-  store, chapterCatalog, rewardRegistry, economyService, wardrobeService = null
+  store, chapterCatalog, rewardRegistry, economyService, wardrobeService = null, petCollectionService = null
 } = {}) {
   if (!store || typeof store.getState !== "function" || typeof store.dispatch !== "function") {
     throw new TypeError("createChapterRuntimeService requires a compatible game store.");
@@ -26,6 +26,9 @@ export function createChapterRuntimeService({
   }
   if (wardrobeService !== null && typeof wardrobeService.unlockSource !== "function") {
     throw new TypeError("wardrobeService must expose unlockSource() when supplied.");
+  }
+  if (petCollectionService !== null && typeof petCollectionService.unlockSource !== "function") {
+    throw new TypeError("petCollectionService must expose unlockSource() when supplied.");
   }
 
   for (const chapter of chapterCatalog.list()) {
@@ -55,7 +58,7 @@ export function createChapterRuntimeService({
         ...chapter,
         progress: progress.chapters[chapter.id],
         prerequisitesMet: chapter.prerequisiteChapterIds.every(
-          (id) => progress.chapters[id]?.status === "completed"
+          (id) => hasCompletedChapter(progress.chapters[id])
         )
       }))
     });
@@ -89,7 +92,7 @@ export function createChapterRuntimeService({
         completedActivityCount: progress.activityResults.filter((entry) => entry.status === "completed").length,
         skippedActivityCount: progress.activityResults.filter((entry) => entry.status === "skipped").length,
         isComplete: progress.status === "completed",
-        prerequisitesMet: chapter.prerequisiteChapterIds.every((id) => getProgress().chapters[id]?.status === "completed"),
+        prerequisitesMet: chapter.prerequisiteChapterIds.every((id) => hasCompletedChapter(getProgress().chapters[id])),
         completionReceipt
       });
     }
@@ -101,7 +104,7 @@ export function createChapterRuntimeService({
         throw new Error("Another chapter session is already active. Exit it safely before starting this chapter.");
       }
       const progress = readProgress();
-      if (!chapter.prerequisiteChapterIds.every((id) => getProgress().chapters[id]?.status === "completed")) {
+      if (!chapter.prerequisiteChapterIds.every((id) => hasCompletedChapter(getProgress().chapters[id]))) {
         throw new Error("This chapter is not available until its prerequisite chapters are completed.");
       }
       store.dispatch({ type: "chapters/session-started", payload: { chapterId } });
@@ -139,6 +142,7 @@ export function createChapterRuntimeService({
         }
         const rewardReceipts = chapter.majorRewardIds.map((rewardId) => economyService.claimReward(rewardId));
         const wardrobeReceipt = wardrobeService?.unlockSource(chapterId) ?? null;
+        const petReceipt = petCollectionService?.unlockSource(chapterId) ?? null;
         const completedProgress = readProgress();
         completionReceipt = freezeSnapshot({
           chapterId,
@@ -150,7 +154,8 @@ export function createChapterRuntimeService({
           personalBestImproved: !previousBest
             || completedProgress.personalBest.scorePercent > previousBest.scorePercent,
           rewards: rewardReceipts,
-          wardrobe: wardrobeReceipt
+          wardrobe: wardrobeReceipt,
+          pets: petReceipt
         });
         activeSession = null;
       }
@@ -208,10 +213,29 @@ export function createChapterRuntimeService({
     return session;
   }
 
+  /**
+   * Grant the companions and outfits of every chapter the player has finished
+   * at least once. Unlocks are idempotent, so this is safe to call after each
+   * load; it lets saves made before an unlock existed catch up.
+   */
+  function restoreCompletionUnlocks() {
+    if (!wardrobeService && !petCollectionService) return Object.freeze([]);
+    const progress = getProgress().chapters;
+    const receipts = [];
+    for (const chapter of chapterCatalog.list()) {
+      if (!hasCompletedChapter(progress[chapter.id])) continue;
+      const wardrobe = wardrobeService?.unlockSource(chapter.id) ?? null;
+      const pets = petCollectionService?.unlockSource(chapter.id) ?? null;
+      if ((wardrobe?.count ?? 0) + (pets?.count ?? 0) > 0) receipts.push({ chapterId: chapter.id, wardrobe, pets });
+    }
+    return freezeSnapshot(receipts);
+  }
+
   return Object.freeze({
     getSnapshot,
     getProgress,
     createSession,
+    restoreCompletionUnlocks,
     isSession(session) { return sessions.has(session); }
   });
 }

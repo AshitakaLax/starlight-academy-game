@@ -52,6 +52,23 @@ export function createPetCollectionService({ store, petCatalog } = {}) {
     });
   }
 
+  /**
+   * Unlock every companion whose catalog entry names this chapter. Chapter
+   * completion calls it, and so does loading a save, so progress made before
+   * companions had unlock chapters still earns them.
+   */
+  function unlockSource(sourceId) {
+    if (typeof sourceId !== "string" || !sourceId.trim()) throw new TypeError("unlockSource requires a source ID.");
+    const matching = typeof petCatalog.listUnlockedBy === "function" ? petCatalog.listUnlockedBy(sourceId) : [];
+    const results = matching.map((definition) => unlockPet(definition.id, sourceId));
+    return Object.freeze({
+      sourceId,
+      unlockedPetIds: Object.freeze(results.filter((result) => result.changed).map((result) => result.petId)),
+      alreadyUnlockedPetIds: Object.freeze(results.filter((result) => !result.changed).map((result) => result.petId)),
+      count: results.filter((result) => result.changed).length
+    });
+  }
+
   function selectActivePet(petId) {
     if (typeof petId !== "string" || !petId.trim()) throw new TypeError("selectActivePet requires a pet ID.");
     const receipt = store.dispatch({
@@ -114,6 +131,7 @@ export function createPetCollectionService({ store, petCatalog } = {}) {
     getSnapshot,
     getPet,
     unlockPet,
+    unlockSource,
     selectActivePet,
     setAppearancePalette,
     performCare

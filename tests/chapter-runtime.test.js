@@ -10,7 +10,7 @@ import {
   createChapterDefinition, createChapterCatalog, validateChapterDefinition
 } from "../src/gameplay/chapter-runtime/chapterCatalog.js";
 import {
-  createInitialChapterRuntimeState, selectChapterRuntimeProgress
+  createInitialChapterRuntimeState, hasCompletedChapter, selectChapterRuntimeProgress
 } from "../src/gameplay/chapter-runtime/chapterRuntimeState.js";
 import { createChapterRuntimeActionDefinitions } from "../src/gameplay/chapter-runtime/chapterRuntimeActions.js";
 import { createChapterRuntimeService } from "../src/gameplay/chapter-runtime/createChapterRuntimeService.js";
@@ -226,6 +226,62 @@ test("replaying preserves the previous run and cannot claim a chapter reward twi
   assert.equal(progress.recentRuns.length, 2);
   assert.equal(economyService.getBalance().starGems, 25);
   assert.equal(economyService.getState().rewardClaims["reward.chapter-01-star-crown"], 1);
+});
+
+test("an unfinished replay keeps every later chapter unlocked", () => {
+  const { service } = harness();
+  const first = service.createSession("chapter-01");
+  first.start();
+  first.completeActivity();
+  first.completeActivity();
+  first.completeActivity();
+
+  const replay = service.createSession("chapter-01");
+  replay.start();
+  replay.completeActivity();
+  replay.exit();
+  assert.equal(service.getProgress().chapters["chapter-01"].status, "in-progress");
+  assert.equal(hasCompletedChapter(service.getProgress().chapters["chapter-01"]), true);
+  assert.equal(service.getSnapshot().chapters.find((chapter) => chapter.id === "chapter-02").prerequisitesMet, true);
+  assert.equal(service.createSession("chapter-02").start().currentActivityIndex, 0);
+});
+
+test("hasCompletedChapter reads past runs as well as the current status", () => {
+  assert.equal(hasCompletedChapter(null), false);
+  assert.equal(hasCompletedChapter({ status: "not-started", completedRuns: 0, personalBest: null }), false);
+  assert.equal(hasCompletedChapter({ status: "in-progress", completedRuns: 0, personalBest: null }), false);
+  assert.equal(hasCompletedChapter({ status: "completed", completedRuns: 1 }), true);
+  assert.equal(hasCompletedChapter({ status: "in-progress", completedRuns: 2, personalBest: null }), true);
+  assert.equal(hasCompletedChapter({ status: "in-progress", completedRuns: 0, personalBest: { scorePercent: 80 } }), true);
+});
+
+test("chapter completion unlocks its companions, and loading a save restores missing unlocks", () => {
+  const unlocked = [];
+  const petCollectionService = {
+    unlockSource(sourceId) {
+      const ids = sourceId === "chapter-01" && !unlocked.includes("pet.test") ? ["pet.test"] : [];
+      unlocked.push(...ids);
+      return { sourceId, unlockedPetIds: ids, alreadyUnlockedPetIds: [], count: ids.length };
+    }
+  };
+  const { store, economyService } = harness();
+  const service = createChapterRuntimeService({
+    store, chapterCatalog: chapters, rewardRegistry: rewards, economyService, petCollectionService
+  });
+  const session = service.createSession("chapter-01");
+  session.start();
+  session.completeActivity();
+  session.completeActivity();
+  assert.deepEqual(session.completeActivity().completionReceipt.pets.unlockedPetIds, ["pet.test"]);
+
+  // A save that predates the unlock: the chapter is complete but nothing was granted.
+  unlocked.length = 0;
+  const restored = service.restoreCompletionUnlocks();
+  assert.deepEqual(restored.map((entry) => [entry.chapterId, entry.pets.unlockedPetIds]), [["chapter-01", ["pet.test"]]]);
+  assert.deepEqual(service.restoreCompletionUnlocks(), []);
+  assert.throws(() => createChapterRuntimeService({
+    store, chapterCatalog: chapters, rewardRegistry: rewards, economyService, petCollectionService: {}
+  }), /unlockSource/);
 });
 
 test("replay stars and lifetime personal best improve without being overwritten by a lower run", () => {

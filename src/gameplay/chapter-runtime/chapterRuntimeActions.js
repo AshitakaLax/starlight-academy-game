@@ -1,6 +1,8 @@
 import { isPlainObject } from "../../core/state/stateUtils.js";
 import { gameConfig } from "../../config/gameConfig.js";
-import { compareChapterRunQuality, createChapterRunRecord, selectChapterRuntimeProgress } from "./chapterRuntimeState.js";
+import {
+  compareChapterRunQuality, createChapterRunRecord, hasCompletedChapter, selectChapterRuntimeProgress
+} from "./chapterRuntimeState.js";
 
 function hasOnlyKeys(value, allowed) {
   return Object.keys(value).every((key) => allowed.includes(key));
@@ -50,7 +52,7 @@ export function createChapterRuntimeActionDefinitions({ chapterCatalog } = {}) {
       reduce(state, payload) {
         const chapter = chapterCatalog.get(payload.chapterId);
         const progress = selectChapterRuntimeProgress(state, chapterCatalog);
-        if (!chapter.prerequisiteChapterIds.every((id) => progress.chapters[id]?.status === "completed")) {
+        if (!chapter.prerequisiteChapterIds.every((id) => hasCompletedChapter(progress.chapters[id]))) {
           throw new Error("This chapter is not available until its prerequisite chapters are completed.");
         }
         const current = progress.chapters[payload.chapterId];

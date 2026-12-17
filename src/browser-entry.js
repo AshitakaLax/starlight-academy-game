@@ -99,7 +99,7 @@ async function launch() {
   const gymnasticsService = createGymnasticsService({ store, routineCatalog: gymnasticsRoutineCatalog });
   const economyService = createEconomyService({ store, rewardRegistry, shopCatalog });
   const chapterRuntimeService = createChapterRuntimeService({
-    store, chapterCatalog, rewardRegistry, economyService, wardrobeService
+    store, chapterCatalog, rewardRegistry, economyService, wardrobeService, petCollectionService
   });
   const saveManager = createSaveManager({
     storage: getBrowserStorage(),
@@ -169,11 +169,13 @@ async function launch() {
 
   const app = createGameApp({ services: [saveService, audioService, narrationService, inputService] });
   await app.start();
+  // Saves from before a companion or outfit had an unlock chapter catch up here.
+  chapterRuntimeService.restoreCompletionUnlocks();
 
   const academyShell = createAcademyShell({
     root, store, saveService, saveStatusElement: saveHealth, audioStatusElement: audioStatus,
     narrationService, narrationStatusElement: narrationStatus, narrationTextElement: narrationCaption,
-    activityRegistry, questionGeneratorRegistry, hintService, wardrobeService, coloringService, garmentTemplateRegistry, petCollectionService, petCatalog, gymnasticsService, chapterRuntimeService, audioService,
+    activityRegistry, questionGeneratorRegistry, hintService, wardrobeService, coloringService, garmentTemplateRegistry, petCollectionService, petCatalog, gymnasticsService, chapterRuntimeService, audioService, rewardRegistry,
     emblemSvg: academyEmblem, documentRef: document, windowRef: window
   });
   document.documentElement.dataset.appStatus = app.status;
