@@ -3020,11 +3020,14 @@ export function createAcademyShell({
     panel.questBoardPanel.hidden = !questsMode;
     if (chaptersMode) renderChapters();
     else if (activeChapterSession) {
+      // Leaving through the dock ends the session like Save & exit, so an unsolved miss still counts.
       const exitingSession = activeChapterSession;
       activeChapterSession = null;
       activeChapterId = null;
       activeChapterReturnDock = null;
+      chapterCelebration = "";
       exitingSession.exit();
+      resetChapterQuestion();
     }
     if (questsMode) renderQuestBoard();
     const petsMode = dockId === "pets";

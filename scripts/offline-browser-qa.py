@@ -319,6 +319,29 @@ def main() -> None:
                 and "Ready to begin" in restored_quest_text,
                 "Quest unlock state did not survive browser restoration.")
 
+        # Leaving a chapter through the dock must still record a missed answer.
+        click_button(restored_page, "Chapters")
+        click_button(restored_page, "Replay chapter")
+        click_button(restored_page, "Continue the story")
+        for _ in range(8):
+            if restored_page.locator('[data-answer-state="tried"]').count():
+                break
+            open_answers = restored_page.locator("[data-chapter-answer]:not([disabled])")
+            require(open_answers.count() > 0, "The replayed learning activity offered no answers.")
+            open_answers.first.click(timeout=5_000)
+            restored_page.wait_for_timeout(150)
+        require(restored_page.locator('[data-answer-state="tried"]').count() == 1,
+                "The replayed learning activity did not mark a missed answer.")
+        click_button(restored_page, "Pets")
+        restored_page.wait_for_timeout(1_000)
+        dock_exit_save = json.loads(restored_page.evaluate(
+            "(key) => window.__academyQASaveValues.get(key)", STORAGE_KEY
+        ))
+        dock_exit_evidence = dock_exit_save.get("state", {}).get("curriculum", {}).get("evidence", [])
+        require(any(record.get("activityId") == "chapter-01.skip-counting"
+                    and record.get("correct") is False for record in dock_exit_evidence),
+                "Leaving a chapter through the dock lost the missed answer's evidence.")
+
         require(not browser_errors, "Uncaught browser errors: " + " | ".join(browser_errors))
         require(not restored_errors, "Uncaught errors after restore: " + " | ".join(restored_errors))
         require(not console_errors, "Browser console errors: " + " | ".join(console_errors[:10]))
@@ -339,6 +362,7 @@ def main() -> None:
             "pet_care_restored": True,
             "hero_companion_restored": True,
             "wardrobe_purchase_restored": True,
+            "dock_exit_miss_recorded": True,
             "backup_export_import": True,
         }, indent=2))
         restored_context.close()
