@@ -76,6 +76,38 @@ function makeChoices(correctAnswer, random, count = 4) {
   return random.shuffle([...choices]);
 }
 
+/**
+ * Choices whose wrong answers come from common mistakes (adding instead of
+ * multiplying, one group too many, an off-by-one count) so a wrong pick tells
+ * Professor Hoot something. Random near misses fill any remaining places.
+ */
+function makeMisconceptionChoices(correctAnswer, misconceptions, random, count = 4) {
+  if (!Number.isInteger(count) || count < 2 || count > 6) {
+    throw new RangeError("choiceCount must be an integer from 2 to 6.");
+  }
+  const candidates = [...new Set(misconceptions)]
+    .filter((value) => Number.isSafeInteger(value) && value >= 0 && value !== correctAnswer);
+  const choices = new Set([correctAnswer]);
+  for (const candidate of random.shuffle(candidates)) {
+    if (choices.size >= count) break;
+    choices.add(candidate);
+  }
+  let guard = 0;
+  while (choices.size < count && guard < 100) {
+    guard += 1;
+    const offset = random.integer(1, Math.max(3, Math.ceil(Math.abs(correctAnswer) * 0.35) + 2));
+    choices.add(Math.max(0, correctAnswer + (random.next() < 0.5 ? -offset : offset)));
+  }
+  for (let fallback = 1; choices.size < count; fallback += 1) choices.add(fallback);
+  return random.shuffle([...choices]);
+}
+
+function multiplicationMisconceptions(left, right) {
+  const product = left * right;
+  return [left + right, left * (right + 1), left * (right - 1), (left + 1) * right, (left - 1) * right,
+    product + 1, product - 1];
+}
+
 function readInteger(constraints, key, minimum) {
   const value = constraints[key];
   if (!Number.isInteger(value) || value < minimum) {
@@ -167,7 +199,8 @@ const BUILT_IN_GENERATORS = Object.freeze({
     return {
       prompt: "What is " + left + " × " + right + "?",
       correctAnswer,
-      choices: makeChoices(correctAnswer, random, constraints.choiceCount ?? 4),
+      choices: makeMisconceptionChoices(correctAnswer, multiplicationMisconceptions(left, right), random,
+        constraints.choiceCount ?? 4),
       stimulus: Object.freeze({ left, right, operation: "multiplication" })
     };
   },
@@ -181,7 +214,9 @@ const BUILT_IN_GENERATORS = Object.freeze({
     return {
       prompt: "What is " + left + " + " + right + "?",
       correctAnswer,
-      choices: makeChoices(correctAnswer, random, constraints.choiceCount ?? 4),
+      // A forgotten or extra carry is off by ten; counting on from the wrong number is off by one.
+      choices: makeMisconceptionChoices(correctAnswer, [correctAnswer + 10, correctAnswer - 10,
+        correctAnswer + 1, correctAnswer - 1, Math.abs(left - right)], random, constraints.choiceCount ?? 4),
       stimulus: Object.freeze({ left, right, operation: "addition" })
     };
   },
@@ -198,10 +233,13 @@ const BUILT_IN_GENERATORS = Object.freeze({
     const step = random.integer(stepMin, stepMax);
     const sequence = Array.from({ length: sequenceLength }, (_, index) => start + step * index);
     const correctAnswer = start + step * sequenceLength;
+    const last = sequence.at(-1);
     return {
       prompt: "What number comes next? " + sequence.join(", ") + ", …",
       correctAnswer,
-      choices: makeChoices(correctAnswer, random, constraints.choiceCount ?? 4),
+      // Counting on by one, jumping two stones, or landing one off the stone.
+      choices: makeMisconceptionChoices(correctAnswer, [last + 1, correctAnswer + step, correctAnswer + 1,
+        correctAnswer - 1, correctAnswer + 10], random, constraints.choiceCount ?? 4),
       stimulus: Object.freeze({ sequence, step })
     };
   }
@@ -222,10 +260,12 @@ const BUILT_IN_GENERATORS = Object.freeze({
     const missingIndex = random.integer(1, sequenceLength - 2);
     const correctAnswer = sequence[missingIndex];
     const display = sequence.map((value, index) => index === missingIndex ? "□" : String(value)).join(", ");
+    const before = sequence[missingIndex - 1];
     return {
       prompt: "The fireflies keep the same-sized jump. Which number belongs in the gap? " + display,
       correctAnswer,
-      choices: makeChoices(correctAnswer, random, choiceCount),
+      choices: makeMisconceptionChoices(correctAnswer, [before + 1, correctAnswer + 1, correctAnswer - 1,
+        correctAnswer + step, correctAnswer + 10], random, choiceCount),
       stimulus: Object.freeze({
         kind: "firefly-gap-sequence",
         sequence: sequence.map((value, index) => index === missingIndex ? null : value),
@@ -254,7 +294,8 @@ const BUILT_IN_GENERATORS = Object.freeze({
     return {
       prompt: random.pick(scenarios),
       correctAnswer,
-      choices: makeChoices(correctAnswer, random, choiceCount),
+      choices: makeMisconceptionChoices(correctAnswer, multiplicationMisconceptions(groups, itemsEach), random,
+        choiceCount),
       stimulus: Object.freeze({
         kind: "equal-groups-picnic",
         groups,
