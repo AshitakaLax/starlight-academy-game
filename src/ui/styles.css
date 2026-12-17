@@ -459,6 +459,7 @@ button:disabled { cursor: not-allowed; opacity: .55; }
 .chapter-completion-gifts li::before { content: "✦"; color: #c99a2e; }
 .chapter-completion-gifts li[data-gift-kind="companion"]::before { content: "♡"; color: #b0628d; }
 .chapter-completion-gifts li[data-gift-kind="wardrobe"]::before { content: "❀"; color: #7a6aa8; }
+.chapter-completion-gifts li[data-gift-kind="routine"]::before { content: "〰"; color: #6f8fc0; }
 .chapter-completion-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .chapter-completion-actions [hidden] { display: none; }
 @media (max-width: 650px) {
@@ -1538,3 +1539,16 @@ button:disabled { cursor: not-allowed; opacity: .55; }
 .keepsake-glyph { grid-row: span 2; font-size: 1.05rem; color: #b9a8c6; }
 .keepsake-item[data-earned="true"] { border-style: solid; border-color: #ecd59b; color: #5f4a72; background: linear-gradient(135deg, #fffaf0, #fdf3fa); }
 .keepsake-item[data-earned="true"] .keepsake-glyph { color: #c99a2e; }
+
+/* Gymnastics routine picker: the chosen routine is marked with aria-pressed and a check, locked ones name their chapter. */
+.gymnastics-routine-picker { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 8px; margin-bottom: 12px; }
+.gymnastics-routine-picker[hidden] { display: none; }
+.gymnastics-routine-choice { display: grid; gap: 3px; padding: 10px 12px; border: 1px solid #e6dcef; border-radius: 11px; color: #5f4a72; background: #fff; text-align: left; cursor: pointer; }
+.gymnastics-routine-choice strong { font-size: .76rem; }
+.gymnastics-routine-choice small { color: #8d7f98; font-size: .62rem; }
+.gymnastics-routine-choice:hover:not(:disabled) { border-color: #c9b2dc; }
+.gymnastics-routine-choice[aria-pressed="true"] { border: 2px solid #8b67ad; background: linear-gradient(135deg, #f8f1fd, #fdf5fa); }
+.gymnastics-routine-choice[aria-pressed="true"] strong::before { content: "✓ "; color: #8b67ad; }
+.gymnastics-routine-choice[data-routine-state="locked"] { border-style: dashed; color: #6f6080; background: #fcfaff; cursor: not-allowed; opacity: 1; }
+.gymnastics-routine-choice[data-routine-state="locked"] small { color: #7a6b87; }
+.gymnastics-routine-choice:disabled:not([data-routine-state="locked"]) { cursor: default; opacity: .7; }

@@ -11,6 +11,7 @@ import { hasCompletedChapter } from "../gameplay/chapter-runtime/chapterRuntimeS
 import { gameConfig } from "../config/gameConfig.js";
 import { renderColoringCanvas } from "../gameplay/coloring/renderColoringCanvas.js";
 import { createAcademyScene } from "../rendering/scenes/createAcademyScene.js";
+import { isRoutineUnlocked } from "../gameplay/gymnastics/gymnasticsCatalog.js";
 import { createPetCharacterPresentation } from "./petCharacter.js";
 import {
   describeCompanionUnlock, describeIncorrectAnswer, describeNewCompanions, describeNextChapterAction,
@@ -159,9 +160,10 @@ const MARKUP = String.raw`<div class="academy-shell" data-text-scale="normal" da
             <p>Preview a routine, trace the glowing ribbon, and tap along with the stars. You can take your time, skip a trace, and finish every routine.</p></div>
           <span class="gymnastics-heading-symbol" aria-hidden="true">✧</span>
         </div>
+        <div class="gymnastics-routine-picker" data-gymnastics-routine-picker role="group" aria-label="Choose a routine"></div>
         <article class="gymnastics-routine-card">
           <div class="gymnastics-routine-copy">
-            <p class="academy-overline">TODAY'S ROUTINE</p>
+            <p class="academy-overline">YOUR ROUTINE</p>
             <h3 data-gymnastics-routine-title>Starlight Ribbon Waltz</h3>
             <p data-gymnastics-routine-description>Follow the ribbon, then tap each star as the music reaches its beat.</p>
             <p class="gymnastics-stats" data-gymnastics-stats>Practice records will appear here.</p>
@@ -448,6 +450,7 @@ export function createAcademyShell({
     chapterNextButton: requireElement(root, "[data-chapter-next]"),
     chapterBackButton: requireElement(root, "[data-chapter-back]"),
     gymnasticsPanel: requireElement(root, "[data-gymnastics-panel]"),
+    gymnasticsRoutinePicker: requireElement(root, "[data-gymnastics-routine-picker]"),
     gymnasticsRoutineTitle: requireElement(root, "[data-gymnastics-routine-title]"),
     gymnasticsRoutineDescription: requireElement(root, "[data-gymnastics-routine-description]"),
     gymnasticsStats: requireElement(root, "[data-gymnastics-stats]"),
@@ -545,6 +548,7 @@ export function createAcademyShell({
   let gymnasticsPointerActive = false;
   let gymnasticsRecorded = false;
   let gymnasticsCueRoutine = null;
+  let selectedGymnasticsRoutineId = null;
   let gymnasticsCountInStartAt = null;
   let gymnasticsCountInCueBeat = 0;
   let gymnasticsRhythmStartAt = null;
@@ -2187,6 +2191,13 @@ export function createAcademyShell({
     const wardrobeTitles = (receipt?.wardrobe?.unlockedItemIds ?? [])
       .map((itemId) => wardrobeService?.getInventory?.().find((item) => item.id === itemId)?.title ?? itemId);
     if (wardrobeTitles.length) gifts.push(["wardrobe", "New in your Wardrobe: " + wardrobeTitles.join(", ")]);
+    const firstCompletion = chapterRuntimeService?.getProgress?.().chapters?.[snapshot.chapterId]?.completedRuns === 1;
+    const newRoutines = firstCompletion
+      ? (gymnasticsService?.getSnapshot?.().routines ?? []).filter((routine) => routine.unlockChapterId === snapshot.chapterId)
+      : [];
+    if (newRoutines.length) {
+      gifts.push(["routine", "New in the Gymnastics Studio: " + newRoutines.map((routine) => routine.title).join(", ")]);
+    }
     panel.chapterCompletionGifts.replaceChildren(...gifts.map(([kind, text]) => {
       const item = documentRef.createElement("li");
       item.dataset.giftKind = kind;
@@ -2442,7 +2453,7 @@ export function createAcademyShell({
   function drawGymnasticsCanvas(snapshot = gymnasticsSession?.getSnapshot?.() ?? null) {
     const canvas = panel.gymnasticsCanvas;
     const context = canvas.getContext?.("2d");
-    const routine = gymnasticsService?.getSnapshot?.().routines?.[0];
+    const routine = gymnasticsService ? getDisplayedRoutine() : null;
     if (!context || !routine) return;
     const width = canvas.width;
     const height = canvas.height;
@@ -2520,6 +2531,63 @@ export function createAcademyShell({
     context.restore();
   }
 
+  function routineIsUnlocked(routine) {
+    return isRoutineUnlocked(routine, (chapterId) =>
+      hasCompletedChapter(chapterRuntimeService?.getProgress?.().chapters?.[chapterId]));
+  }
+
+  /**
+   * The routine to practice next: a chapter's own routine during a chapter,
+   * otherwise the player's choice in the studio, or the first one unlocked.
+   */
+  function getStudioRoutine() {
+    const routines = gymnasticsService.getSnapshot().routines;
+    const chapterActivity = activeChapterSession?.getSnapshot?.().currentActivity;
+    if (chapterActivity?.type === "gymnastics") {
+      return routines.find((routine) => routine.id === chapterActivity.metadata?.routineId) ?? routines[0] ?? null;
+    }
+    return routines.find((routine) => routine.id === selectedGymnasticsRoutineId && routineIsUnlocked(routine))
+      ?? routines.find(routineIsUnlocked) ?? routines[0] ?? null;
+  }
+
+  /** The routine on screen: the one being practiced, or else the one that would start next. */
+  function getDisplayedRoutine() {
+    if (gymnasticsSession && gymnasticsCueRoutine) {
+      const current = gymnasticsService.getSnapshot().routines.find((routine) => routine.id === gymnasticsCueRoutine.id);
+      if (current) return current;
+    }
+    return getStudioRoutine();
+  }
+
+  function renderRoutinePicker(displayed) {
+    const inChapter = activeChapterSession?.getSnapshot?.().currentActivity?.type === "gymnastics";
+    const practicing = Boolean(gymnasticsSession && gymnasticsSession.getSnapshot().stage !== "completed");
+    panel.gymnasticsRoutinePicker.hidden = inChapter;
+    if (inChapter) return;
+    const routines = gymnasticsService.getSnapshot().routines;
+    panel.gymnasticsRoutinePicker.replaceChildren(...routines.map((routine) => {
+      const unlocked = routineIsUnlocked(routine);
+      const button = documentRef.createElement("button");
+      button.type = "button";
+      button.className = "gymnastics-routine-choice";
+      button.dataset.gymnasticsAction = "select-routine";
+      button.dataset.routineId = routine.id;
+      button.dataset.routineState = unlocked ? "unlocked" : "locked";
+      button.setAttribute("aria-pressed", String(routine.id === displayed.id));
+      button.disabled = !unlocked || practicing;
+      const title = documentRef.createElement("strong");
+      title.textContent = routine.title;
+      const detail = documentRef.createElement("small");
+      const best = routine.progress?.completedRuns > 0 ? routine.progress.personalBest.starRating : null;
+      detail.textContent = !unlocked
+        ? describeUnlockRequirement(routine.unlockChapterId)
+        : best === null ? "New routine · " + routine.bpm + " beats a minute"
+          : "Best " + describeStars(best).label + " · " + routine.bpm + " beats a minute";
+      button.append(title, detail);
+      return button;
+    }));
+  }
+
   function renderGymnastics(statusMessage = null) {
     if (!gymnasticsService) {
       panel.gymnasticsRoutineTitle.textContent = "Gymnastics is not connected";
@@ -2527,8 +2595,9 @@ export function createAcademyShell({
       panel.gymnasticsStats.textContent = "";
       return;
     }
-    const routine = gymnasticsService.getSnapshot().routines[0];
+    const routine = getDisplayedRoutine();
     if (!routine) return;
+    renderRoutinePicker(routine);
     panel.gymnasticsRoutineTitle.textContent = routine.title;
     panel.gymnasticsRoutineDescription.textContent = routine.description;
     const progress = routine.progress;
@@ -2639,7 +2708,7 @@ export function createAcademyShell({
 
   function startGymnasticsPractice() {
     if (!gymnasticsService) return;
-    const routine = gymnasticsService.getSnapshot().routines[0];
+    const routine = getStudioRoutine();
     if (!routine) return;
     stopGymnasticsClock();
     gymnasticsSession = gymnasticsService.createSession(routine.id);
@@ -2663,7 +2732,18 @@ export function createAcademyShell({
     if (!control || !root.contains(control) || !gymnasticsService) return false;
     const action = control.dataset.gymnasticsAction;
     try {
-      if (action === "start") {
+      if (action === "select-routine") {
+        const routine = gymnasticsService.getSnapshot().routines.find((entry) => entry.id === control.dataset.routineId);
+        if (routine && routineIsUnlocked(routine)
+            && !(gymnasticsSession && gymnasticsSession.getSnapshot().stage !== "completed")) {
+          selectedGymnasticsRoutineId = routine.id;
+          stopGymnasticsClock();
+          gymnasticsSession = null;
+          gymnasticsCueRoutine = null;
+          gymnasticsStatusMessage = routine.title + " is ready. Begin practice when you like.";
+        }
+        renderGymnastics();
+      } else if (action === "start") {
         startGymnasticsPractice();
       } else if (action === "finish-trace" && gymnasticsSession) {
         const rhythmStartAt = gymnasticsNow();
