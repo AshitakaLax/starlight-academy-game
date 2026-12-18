@@ -7,14 +7,29 @@ function isTextEntryTarget(target) {
 }
 
 /**
+ * Whether a key event belongs to the game: it came from inside the game's root, or from the page
+ * itself, which is where focus goes after a click on empty space beside the game. A key typed into
+ * anything else on a host page is left alone.
+ */
+function isGameTarget(root, target) {
+  if (!root || !target || target === root) return true;
+  if (typeof root.contains === "function" && root.contains(target)) return true;
+  const page = root.ownerDocument;
+  return Boolean(page) && (target === page || target === page.documentElement || target === page.body);
+}
+
+/**
  * Chapter-panel shortcuts are scoped to an active question. They never replace
  * native button activation and never intercept text entry or modified key chords.
+ * Given the game's root, they also answer keys pressed while nothing in the game has
+ * focus, so a click beside the game does not hand 1–4 to the hub's dock shortcuts.
  */
 export function createChapterInputController({
   getCurrentActivity,
   getCurrentQuestion,
   onAnswer,
-  onHint
+  onHint,
+  root = null
 } = {}) {
   if (typeof getCurrentActivity !== "function" || typeof getCurrentQuestion !== "function"
       || typeof onAnswer !== "function" || typeof onHint !== "function") {
@@ -24,7 +39,7 @@ export function createChapterInputController({
   function handleKeydown(event) {
     if (!event || event.defaultPrevented || event.repeat || event.isComposing
         || event.keyCode === 229 || event.ctrlKey || event.metaKey || event.altKey
-        || isTextEntryTarget(event.target)) {
+        || isTextEntryTarget(event.target) || !isGameTarget(root, event.target)) {
       return false;
     }
 

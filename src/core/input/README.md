@@ -29,6 +29,8 @@ Actions always pass through the state store, so action validators remain authori
 
 Escape closes the active overlay; without an overlay it opens Settings. Enter/Space activate a focused native control using browser behavior, or activate a focused custom \`data-primary-action\` control. Otherwise, a dialogue context can advance its line.
 
+A chapter question in the academy shell has its own 1–4 and H shortcuts (\`createChapterInputController\`). The shell listens for them on the document, not the game's root, so they work while nothing has focus, as after a click beside the game. That listener runs before this router's window listener and prevents the default of each key it uses, and the router skips such a key. Without this, 1–4 pressed with nothing focused reached the hub's dock shortcuts and left the chapter.
+
 ## Mouse delegation and safety
 
 A clicked element marked \`data-game-action="namespace/action"\` dispatches that action once. Optional \`data-game-payload\` must be a JSON object. Optional \`data-game-context\` restricts the click to a currently active context; \`data-game-prevent-default="true"\` opts into preventing the browser default.

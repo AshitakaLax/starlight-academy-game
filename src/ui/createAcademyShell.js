@@ -1936,6 +1936,7 @@ export function createAcademyShell({
       ? activeChapterSession?.getSnapshot?.().currentActivity ?? null
       : null,
     getCurrentQuestion: () => chapterQuestion,
+    root,
     onAnswer: (answer) => submitChapterAnswer(answer),
     onHint: (question) => {
       chapterHintPresentation = hintService?.requestHint?.(question) ?? null;
@@ -3333,7 +3334,10 @@ export function createAcademyShell({
 
   root.addEventListener("click", handleClick);
   root.addEventListener("input", handleInput);
-  root.addEventListener("keydown", handleChapterKeydown);
+  // The document hears keys pressed while focus is on the page rather than in the game, and
+  // before the window's hub shortcuts, which skip a key the chapter has already used.
+  const chapterKeyTarget = typeof documentRef.addEventListener === "function" ? documentRef : root;
+  chapterKeyTarget.addEventListener("keydown", handleChapterKeydown);
   panel.gymnasticsCanvas.addEventListener("pointerdown", handleGymnasticsPointerDown);
   panel.gymnasticsCanvas.addEventListener("pointermove", handleGymnasticsPointerMove);
   panel.gymnasticsCanvas.addEventListener("pointerup", handleGymnasticsPointerEnd);
@@ -3372,7 +3376,7 @@ export function createAcademyShell({
       unsubscribeVoices();
       root.removeEventListener("click", handleClick);
       root.removeEventListener("input", handleInput);
-      root.removeEventListener("keydown", handleChapterKeydown);
+      chapterKeyTarget.removeEventListener("keydown", handleChapterKeydown);
       panel.gymnasticsCanvas.removeEventListener("pointerdown", handleGymnasticsPointerDown);
       panel.gymnasticsCanvas.removeEventListener("pointermove", handleGymnasticsPointerMove);
       panel.gymnasticsCanvas.removeEventListener("pointerup", handleGymnasticsPointerEnd);

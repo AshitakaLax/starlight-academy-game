@@ -152,6 +152,18 @@ def main() -> None:
         hint_text = page.locator("body").inner_text()
         require("Professor Hoot's pattern clues" in hint_text and "Clue 1" in hint_text,
                 "The first Professor Hoot hint stage was not presented.")
+        # With nothing focused, as after a click beside the game, a number still answers the
+        # question rather than reaching the hub's dock shortcuts and leaving the chapter.
+        answers_before = page.locator("[data-chapter-answer]").all_inner_texts()
+        page.evaluate("document.activeElement && document.activeElement.blur()")
+        require(page.evaluate("document.activeElement === document.body"),
+                "Focus did not leave the game for the page.")
+        page.keyboard.press("1")
+        page.wait_for_timeout(250)
+        require("Follow the firefly stepping stones" in page.locator("body").inner_text(),
+                "A number pressed with nothing focused left the chapter.")
+        require(page.locator("[data-chapter-answer]").all_inner_texts() != answers_before,
+                "A number pressed with nothing focused did not answer the question.")
         click_button(page, "Skip this activity")
         click_button(page, "Skip this activity")
         require("Begin practice" in page.locator("body").inner_text(),

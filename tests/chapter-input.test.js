@@ -1,6 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createChapterInputController } from "../src/gameplay/chapter-runtime/chapterInput.js";
+import { createGameStore } from "../src/core/state/createGameStore.js";
+import { createInputRouter } from "../src/core/input/createInputRouter.js";
+import { registerStandardInputContexts } from "../src/core/input/standardContexts.js";
 
 function makeEvent(key, overrides = {}) {
   let prevented = false;
@@ -128,4 +131,83 @@ test("shortcuts stay inactive when the chapter is covered by a modal", () => {
   assert.equal(hintEvent.wasPrevented, false);
   assert.deepEqual(answers, []);
   assert.deepEqual(hints, []);
+});
+
+/** A page with the game's root in it, an element inside the game and one elsewhere on the page. */
+function makePage() {
+  const page = { documentElement: { tagName: "HTML" }, body: { tagName: "BODY" } };
+  const inside = { tagName: "BUTTON" };
+  const elsewhere = { tagName: "BUTTON" };
+  const root = { tagName: "DIV", ownerDocument: page, contains: (node) => node === root || node === inside };
+  return { page, root, inside, elsewhere };
+}
+
+test("given the game's root, shortcuts answer keys from the game or the page, and leave the rest of a page alone", () => {
+  const { page, root, inside, elsewhere } = makePage();
+  const answers = [];
+  const controller = createChapterInputController({
+    getCurrentActivity: () => ({ type: "learning" }),
+    getCurrentQuestion: () => ({ choices: [5, 10, 15, 20] }),
+    onAnswer: (answer) => answers.push(answer),
+    onHint: () => {},
+    root
+  });
+  // Focus on a button in the game, or nowhere after a click beside the game.
+  for (const target of [inside, root, page.body, page.documentElement, page, null]) {
+    const event = makeEvent("2", { target });
+    assert.equal(controller.handleKeydown(event), true);
+    assert.equal(event.wasPrevented, true);
+  }
+  assert.deepEqual(answers, [10, 10, 10, 10, 10, 10]);
+  const outside = makeEvent("2", { target: elsewhere });
+  assert.equal(controller.handleKeydown(outside), false);
+  assert.equal(outside.wasPrevented, false);
+  assert.equal(answers.length, 6);
+});
+
+test("with nothing focused, a number answers the chapter question instead of changing the dock", () => {
+  const { page, root } = makePage();
+  const store = createGameStore({
+    initialState: { app: { screenId: "academy", activeDockId: "chapters" }, ui: { activeOverlayId: null } }
+  });
+  const windowListeners = [];
+  const windowRef = { addEventListener: (type, listener) => windowListeners.push(listener), removeEventListener() {} };
+  const router = createInputRouter({
+    store, target: windowRef, documentRef: { activeElement: page.body },
+    root: { ...root, addEventListener() {}, removeEventListener() {} }
+  });
+  const unregister = registerStandardInputContexts(router);
+  router.start();
+  const answers = [];
+  const controller = createChapterInputController({
+    getCurrentActivity: () => ({ type: "learning" }),
+    getCurrentQuestion: () => ({ choices: [40, 45, 50, 55] }),
+    onAnswer: (answer) => answers.push(answer),
+    onHint: () => {},
+    root
+  });
+
+  // The key bubbles from the page body to the document, where the chapter listens, then to the window.
+  const event = makeEvent("2", { target: page.body });
+  Object.defineProperty(event, "defaultPrevented", { get: () => event.wasPrevented });
+  controller.handleKeydown(event);
+  for (const listener of windowListeners) listener(event);
+  assert.deepEqual(answers, [45]);
+  assert.equal(store.getState().app.activeDockId, "chapters");
+
+  // Once the activity has no question, the same key still selects a dock destination.
+  const storyEvent = makeEvent("2", { target: page.body });
+  Object.defineProperty(storyEvent, "defaultPrevented", { get: () => storyEvent.wasPrevented });
+  const storyController = createChapterInputController({
+    getCurrentActivity: () => ({ type: "story" }),
+    getCurrentQuestion: () => null,
+    onAnswer: (answer) => answers.push(answer),
+    onHint: () => {},
+    root
+  });
+  storyController.handleKeydown(storyEvent);
+  for (const listener of windowListeners) listener(storyEvent);
+  assert.equal(store.getState().app.activeDockId, "gymnastics");
+  router.stop();
+  unregister();
 });
