@@ -106,7 +106,7 @@ export const chapterEightHintDefinitions = Object.freeze([
     title: "Professor Hoot's balance clues",
     skillIds: ["math.mass"],
     stages: [
-      { attempt: 1, kind: "nudge", message: "The beam is level. What does that tell you about the two pans?" },
+      { attempt: 1, kind: "nudge", message: "Watch the beam: the lower pan is the heavier one. When the beam is level, what does that tell you about the two pans?" },
       { attempt: 2, kind: "strategy", message: "A level balance means equal mass. Add the gram weights together to find the object's mass." },
       { attempt: 3, kind: "demonstration", message: "Professor Hoot will add the standard weights on the balanced scale.", demonstration: massDemonstration }
     ]
@@ -178,7 +178,7 @@ export const chapterEightDefinition = createChapterDefinition({
       id: "chapter-08.mass-scales",
       title: "The Balanced Treasure Scales",
       type: "learning",
-      description: "Use the standard weights on a level balance to find the mass of each object.",
+      description: "Put standard weights on the balance until the beam is level, then add them up to find the mass of each object.",
       activityId: "chapter-08.mass-balance",
       skillIds: ["math.mass"],
       metadata: { questionCount: 4, lessonLabel: "Finding mass in grams" }

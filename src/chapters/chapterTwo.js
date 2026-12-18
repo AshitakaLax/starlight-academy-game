@@ -87,8 +87,8 @@ export const chapterTwoHintDefinitions = Object.freeze([
     title: "Professor Hoot's fraction clues",
     skillIds: ["math.fractions"],
     stages: [
-      { attempt: 1, kind: "nudge", message: "First count how many equal parts make the whole. Then count the shaded parts." },
-      { attempt: 2, kind: "strategy", message: "The total number of equal parts goes on the bottom; the shaded-part count goes on top." },
+      { attempt: 1, kind: "nudge", message: "The bottom number tells how many equal parts make the whole. The top number tells how many of them to shade." },
+      { attempt: 2, kind: "strategy", message: "Count the parts out loud as you shade them, and stop when your count matches the top number." },
       {
         attempt: 3,
         kind: "demonstration",
@@ -102,8 +102,8 @@ export const chapterTwoHintDefinitions = Object.freeze([
     title: "Professor Hoot's harmony clues",
     skillIds: ["math.equivalent-fractions"],
     stages: [
-      { attempt: 1, kind: "nudge", message: "Look for a fraction that covers the same amount of the whole, even if it uses different numbers." },
-      { attempt: 2, kind: "strategy", message: "Multiply or divide the top and bottom by the same number. The amount stays the same." },
+      { attempt: 1, kind: "nudge", message: "Shade the new ribbon until its glow reaches the same place as the starting ribbon's." },
+      { attempt: 2, kind: "strategy", message: "Find how many small parts fit in one big part. Shade that many small parts for every big shaded part." },
       {
         attempt: 3,
         kind: "demonstration",
@@ -150,20 +150,20 @@ export const chapterTwoDefinition = createChapterDefinition({
       id: "chapter-02.moonstone-mosaic",
       title: "The Moonstone Mosaic",
       type: "learning",
-      description: "Look at a whole divided into equal parts. Find the fraction that names the shaded pieces.",
+      description: "A moonstone ribbon is divided into equal parts. Shade the parts that make the fraction.",
       activityId: "chapter-02.fraction-models",
       skillIds: ["math.fractions"],
       metadata: {
         questionCount: 1,
         lessonLabel: "Fractions of a whole",
-        successText: "The mosaic glows! You named the shaded part of the whole."
+        successText: "The mosaic glows! You shaded exactly the right part of the whole."
       }
     },
     {
       id: "chapter-02.harmony-lens",
       title: "The Harmony Lens",
       type: "challenge",
-      description: "Use the lens to find fractions that name the same amount. Three notes will bring the lyre back into harmony.",
+      description: "Use the lens to shade a ribbon that shows the same amount as another. Three notes will bring the lyre back into harmony.",
       activityId: "chapter-02.equivalent-fractions",
       skillIds: ["math.equivalent-fractions"],
       metadata: {

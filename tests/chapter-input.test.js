@@ -100,7 +100,9 @@ test("number shortcuts ignore unavailable choices and unknown keys", () => {
   const unavailable = makeEvent("4");
   const unknown = makeEvent("9");
   const enter = makeEvent("Enter");
-  assert.equal(app.controller.handleKeydown(unavailable), false);
+  // A number with no answer behind it is still kept from the dock shortcuts, so it cannot end the activity.
+  assert.equal(app.controller.handleKeydown(unavailable), true);
+  assert.equal(unavailable.wasPrevented, true);
   assert.equal(app.controller.handleKeydown(unknown), false);
   assert.equal(app.controller.handleKeydown(enter), false);
   assert.deepEqual(app.answers, []);
@@ -210,4 +212,28 @@ test("with nothing focused, a number answers the chapter question instead of cha
   assert.equal(store.getState().app.activeDockId, "gymnastics");
   router.stop();
   unregister();
+});
+
+test("number shortcuts pick from the answers a hands-on game shows, and H still asks for a hint", () => {
+  const answers = [];
+  const hints = [];
+  let shown = [];
+  const question = { choices: ["200 g", "300 g", "400 g", "500 g"] };
+  const controller = createChapterInputController({
+    getCurrentActivity: () => ({ type: "learning" }),
+    getCurrentQuestion: () => question,
+    getAnswerChoices: () => shown,
+    onAnswer: (answer) => answers.push(answer),
+    onHint: (value) => hints.push(value)
+  });
+  const hidden = makeEvent("1");
+  assert.equal(controller.handleKeydown(hidden), true);
+  assert.equal(hidden.wasPrevented, true, "The number stays with the question instead of changing the dock.");
+  assert.deepEqual(answers, [], "Nothing is chosen while the game shows no answers.");
+  assert.equal(controller.handleKeydown(makeEvent("h")), true);
+  assert.deepEqual(hints, [question]);
+  shown = ["400 g", "200 g"];
+  assert.equal(controller.handleKeydown(makeEvent("2")), true);
+  controller.handleKeydown(makeEvent("3"));
+  assert.deepEqual(answers, ["200 g"]);
 });

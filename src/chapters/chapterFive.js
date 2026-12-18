@@ -154,7 +154,7 @@ export const chapterFiveDefinition = createChapterDefinition({
     },
     {
       id: "chapter-05.adaptation-lab-scene", title: "The Adaptation Lab", type: "learning",
-      description: "Decide whether each clue describes a body feature or an action the animal performs.",
+      description: "Toss each clue card into the right basket: a body feature or an action the animal performs.",
       activityId: "chapter-05.adaptation-lab", skillIds: ["science.adaptations"],
       metadata: { questionCount: 2, lessonLabel: "Structural and behavioral adaptations", successText: "The adaptation notes are sorted into the right groups!" }
     },

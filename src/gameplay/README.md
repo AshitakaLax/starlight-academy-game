@@ -3,6 +3,7 @@
 This layer contains player-facing activities and orchestration:
 
 - \`chapters/\` — data-driven chapter runtime and checkpoints.
+- `activity-games/` — hands-on games that some chapter questions are played as, and the cheers, streak and star trail around every question.
 - \`gymnastics/\` — trace paths, beat checkpoints, independent scores, and no-failure completion.
 - \`pets/\` — independent pet collection state, care activities, and active-pet ability selection.
 - \`coloring/\` — garment templates, paint tools, and custom design operations.

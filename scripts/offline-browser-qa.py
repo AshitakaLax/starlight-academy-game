@@ -144,17 +144,27 @@ def main() -> None:
         click_button(page, "Continue the story")
         require("Follow the firefly stepping stones" in page.locator("body").inner_text(),
                 "Chapter 1 learning activity did not appear.")
-        # A number in front of a math answer reads as part of it, so math answers carry none.
-        math_answers = page.locator("[data-chapter-answer]").all_inner_texts()
-        require(len(math_answers) > 0 and not any(re.match(r"\s*\d+\.\s", text) for text in math_answers),
-                "Math answers were shown with numbers in front of them: " + repr(math_answers))
+        # Skip counting is played as the firefly hop: the arrow keys and typed digits move the
+        # landing spot, and a wrong landing is marked as tried in words as well as on the button.
+        require(page.locator('[data-activity-game="hop"]').count() == 1,
+                "The skip-counting activity is not the firefly hop game.")
+        dial = page.locator(".hop-dial")
+        start_value = int(dial.inner_text())
+        dial.focus()
+        page.keyboard.press("ArrowRight")
+        require(int(dial.inner_text()) == start_value + 1,
+                "The arrow keys did not move the firefly's landing spot.")
+        stones = [int(text) for text in page.locator('.hop-stone[data-stone="lit"]').all_inner_texts()]
+        wrong_landing = stones[-1] + (stones[-1] - stones[-2]) + 1
+        for digit in str(wrong_landing):
+            page.keyboard.press(digit)
+        require(int(dial.inner_text()) == wrong_landing, "Typed digits did not set the landing number.")
         click_button(page, "Ask Professor Hoot for a hint")
         hint_text = page.locator("body").inner_text()
         require("Professor Hoot's pattern clues" in hint_text and "Clue 1" in hint_text,
                 "The first Professor Hoot hint stage was not presented.")
-        # With nothing focused, as after a click beside the game, a number still answers the
-        # question rather than reaching the hub's dock shortcuts and leaving the chapter.
-        answers_before = page.locator("[data-chapter-answer]").all_inner_texts()
+        # With nothing focused, as after a click beside the game, a number stays with the question
+        # rather than reaching the hub's dock shortcuts and leaving the chapter.
         page.evaluate("document.activeElement && document.activeElement.blur()")
         require(page.evaluate("document.activeElement === document.body"),
                 "Focus did not leave the game for the page.")
@@ -162,9 +172,27 @@ def main() -> None:
         page.wait_for_timeout(250)
         require("Follow the firefly stepping stones" in page.locator("body").inner_text(),
                 "A number pressed with nothing focused left the chapter.")
+        click_button(page, "Hop to " + str(wrong_landing))
+        require(page.locator('[data-answer-state="tried"]').count() == 1
+                and "Not quite" in page.locator(".chapter-question-feedback").inner_text(),
+                "A wrong landing was not marked as tried.")
+        require("Pegasus" in page.locator(".chapter-cheer-line").inner_text(),
+                "The companion did not cheer beside the question.")
+        click_button(page, "Skip this activity")
+        require(page.locator('.chapter-question-card[aria-label="The three-lantern relay question"]').count() == 1,
+                "The lantern relay did not follow the firefly hop.")
+        require(page.locator(".chapter-star-trail").get_attribute("aria-label") == "0 of 3 stars lit",
+                "The lantern relay did not show its trail of stars.")
+        # A number in front of a math answer reads as part of it, so math answers carry none.
+        math_answers = page.locator("[data-chapter-answer]").all_inner_texts()
+        require(len(math_answers) > 0 and not any(re.match(r"\s*\d+\.\s", text) for text in math_answers),
+                "Math answers were shown with numbers in front of them: " + repr(math_answers))
+        answers_before = page.locator("[data-chapter-answer]").all_inner_texts()
+        page.evaluate("document.activeElement && document.activeElement.blur()")
+        page.keyboard.press("1")
+        page.wait_for_timeout(250)
         require(page.locator("[data-chapter-answer]").all_inner_texts() != answers_before,
                 "A number pressed with nothing focused did not answer the question.")
-        click_button(page, "Skip this activity")
         click_button(page, "Skip this activity")
         require("Begin practice" in page.locator("body").inner_text(),
                 "Gymnastics activity did not load.")
@@ -368,6 +396,31 @@ def main() -> None:
                     and record.get("correct") is False for record in dock_exit_evidence),
                 "Leaving a chapter through the dock lost the missed answer's evidence.")
 
+        # Chapter 2 opens with the fraction ribbon: tapping the part the prompt names and pressing
+        # Check solves it, with a burst of sparkles and the companion's cheer.
+        click_button(restored_page, "Chapters")
+        restored_page.locator('[data-chapter-action="start"][data-chapter-id="chapter-02"]:visible').first.click(timeout=5_000)
+        restored_page.wait_for_timeout(150)
+        click_button(restored_page, "Continue the story")
+        require(restored_page.locator('[data-activity-game="shade"]').count() == 1,
+                "The Moonstone Mosaic is not the fraction ribbon game.")
+        shade_prompt = re.match(r"Shade (\d+)/(\d+) ",
+                                restored_page.locator(".chapter-question-prompt").inner_text())
+        require(shade_prompt is not None, "The fraction ribbon did not name a fraction to shade.")
+        numerator, denominator = int(shade_prompt.group(1)), int(shade_prompt.group(2))
+        restored_page.locator(".shade-ribbon .shade-part").nth(numerator - 1).click(timeout=5_000)
+        require(f"{numerator} of {denominator} parts shaded"
+                in restored_page.locator(".activity-game-status").inner_text(),
+                "Tapping the ribbon did not shade it up to that part.")
+        click_button(restored_page, f"Check {numerator}/{denominator}")
+        require(restored_page.locator(".chapter-sparkle-burst").count() == 1,
+                "A correct answer did not burst into sparkles.")
+        require(restored_page.locator('.chapter-question-card[aria-label="The Harmony Lens question"]').count() == 1
+                and restored_page.locator(".shade-ribbon.is-reference").count() == 1,
+                "The Harmony Lens did not follow with a ribbon to match.")
+        require(restored_page.locator(".chapter-star-trail").get_attribute("aria-label") == "0 of 3 stars lit",
+                "The Harmony Lens did not show its trail of stars.")
+
         require(not browser_errors, "Uncaught browser errors: " + " | ".join(browser_errors))
         require(not restored_errors, "Uncaught errors after restore: " + " | ".join(restored_errors))
         require(not console_errors, "Browser console errors: " + " | ".join(console_errors[:10]))
@@ -390,6 +443,7 @@ def main() -> None:
             "hero_companion_restored": True,
             "wardrobe_purchase_restored": True,
             "dock_exit_miss_recorded": True,
+            "hands_on_games": True,
             "backup_export_import": True,
         }, indent=2))
         restored_context.close()

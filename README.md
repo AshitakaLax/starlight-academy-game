@@ -27,6 +27,11 @@ Each chapter unlocks after the one before it, and its two quests unlock with it.
   Foundation, Core and Stretch on its own, based on the player's last five answers. A wrong answer is named in the
   feedback and cannot be chosen twice. Professor Hoot offers three stages of hints and a fresh example of the same
   skill. Wrong choices are based on common mistakes, so they show what a player misunderstood.
+- **Hands-on games.** Several activities are played rather than picked from a list: hop a firefly along a number
+  line to the next stepping stone, shade a moonstone ribbon to build a fraction or to match another, put weights on
+  a treasure balance until the beam is level, and toss clue cards into baskets. Around every question, your
+  companion cheers you on and reacts to each answer, a trail of stars lights up as you solve, first-try answers
+  build a streak, and correct answers burst into sparkles. Reduced motion keeps all of it still.
 - **Forgiving progress.** There is no failing. Activities can be skipped, a chapter can be left at any point and
   resumed, and replays only ever improve a personal best. Each keepsake is earned once.
 - **Companions.** Pegasus starts the journey. Phoenix joins after Chapter 2 and Nymph Kitten after Chapter 5. Each
@@ -105,6 +110,7 @@ tests but still awaits desktop-browser or learner verification.
 - [~] STEP-52 — Unnumbered math answers: math answers, and any answers with digits, show no number in front, so a shortcut number is never read as part of the answer; science and language answers keep theirs; keys 1–4 still pick the first to fourth answer; automated tests and Chromium browser QA pass; learner playtesting pending
 - [~] STEP-53 — Chapter shortcuts with nothing focused: during a question, 1–4 and H answer and ask for a hint even after a click beside the game, where 1–4 used to switch the dock and leave the chapter; automated tests and Chromium browser QA pass; learner playtesting pending
 - [~] STEP-54 — Fairy-tale music: five original synthesized pieces replace the single held chord per scene, with matching chime effects; the music steps back during a gymnastics routine's beat; automated tests, offline renders and Chromium browser QA pass; listening review pending
+- [~] STEP-55 — Hands-on games: firefly hop, fraction ribbon, treasure balance and sorting baskets replace the answer buttons of nine activities, and every question gains a cheering companion, a star trail, first-try streaks, sparkles and a gentle wobble on a miss; keys 1–4 no longer leave a question; automated tests, a browser play-through of all ten chapters and Chromium browser QA pass; learner playtesting pending
 
 ## Source layout
 
@@ -119,13 +125,14 @@ src/
     save/                  Versioned persistence, import/export, migration and recovery
     input/                 Context-aware keyboard shortcuts and delegated mouse actions
   systems/                 Audio, narration, curriculum, hints, economy
-  gameplay/                Chapter runtime, gymnastics, pets, coloring
+  gameplay/                Chapter runtime, hands-on activity games, gymnastics, pets, coloring
   chapters/                Data-driven chapter definitions and registry
   side-quests/             Data-driven optional quest definitions and registry
   rendering/               Canvas scenes, sprites, animation and effects
   ui/
     createAcademyShell.js  Responsive hub, chapter play, studios, settings dialog and save controls
     chapterMessages.js     Player-facing wording for feedback, unlocks, rewards and the next step
+    activityGameView.js    The hands-on chapter games: firefly hop, fraction ribbon, treasure balance, baskets
     uiPreferences.js       Accessible presentation preference selectors
     screens/               Semantic DOM screens and controls
     styles.css             CSS embedded in the final HTML
