@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import tempfile
 from pathlib import Path
 
@@ -143,6 +144,10 @@ def main() -> None:
         click_button(page, "Continue the story")
         require("Follow the firefly stepping stones" in page.locator("body").inner_text(),
                 "Chapter 1 learning activity did not appear.")
+        # A number in front of a math answer reads as part of it, so math answers carry none.
+        math_answers = page.locator("[data-chapter-answer]").all_inner_texts()
+        require(len(math_answers) > 0 and not any(re.match(r"\s*\d+\.\s", text) for text in math_answers),
+                "Math answers were shown with numbers in front of them: " + repr(math_answers))
         click_button(page, "Ask Professor Hoot for a hint")
         hint_text = page.locator("body").inner_text()
         require("Professor Hoot's pattern clues" in hint_text and "Clue 1" in hint_text,

@@ -98,7 +98,8 @@ tests but still awaits desktop-browser or learner verification.
 - [~] STEP-42 — Quest Board & Stars: all ten chapters and twenty optional quests appear with unlock/completion status, replay controls, skill mastery records, three-star personal-best scores, and lifetime-best preservation; regression tests cover replay improvements, save restoration, and once-only rewards; live browser/learner validation pending
 - [~] STEP-49 — Review and play-experience pass: answer feedback and learning-evidence fixes, mistake-based distractors, chapter-unlocked companions and gymnastics routines, a fix for replays locking later chapters, a live hub and completion screen, a keepsake shelf, and a larger wardrobe shop; automated tests and Chromium browser QA pass; Chrome/Edge and learner playtests pending
 - [~] STEP-50 — Playful companions: redrawn Pegasus, Phoenix and Nymph Kitten with expressive faces, idle life, a reaction for each care moment, a Say hi greeting and hub tricks; worn adornments move with the pet; reduced motion keeps still pictures; automated tests and Chromium browser QA pass; human visual review pending
-- [~] STEP-51 — Web hosting: every merge to `main` publishes the tested standalone HTML to GitHub Pages, after all checks pass in Chrome and Edge; verified served from a subpath in headless Chromium; the first live deployment waits for Pages to be enabled with GitHub Actions as its source
+- [~] STEP-51 — Web hosting: every merge to `main` publishes the tested standalone HTML to GitHub Pages, after all checks pass in Chrome and Edge; verified served from a subpath in headless Chromium, and the live site plays with no external requests
+- [~] STEP-52 — Unnumbered math answers: math answers, and any answers with digits, show no number in front, so a shortcut number is never read as part of the answer; science and language answers keep theirs; keys 1–4 still pick the first to fourth answer; automated tests and Chromium browser QA pass; learner playtesting pending
 
 ## Source layout
 
@@ -160,7 +161,7 @@ See src/core/state/README.md for the store API and usage details.
 ## Input and navigation rules
 
 - Keyboard shortcuts are registered by screen and overlay context; modal overlays suspend background shortcuts.
-- Hub keys 1–5 select the five dock destinations. In chapter learning and challenge activities, keys 1–4 select the correspondingly numbered visible answer; H requests a hint. These shortcuts are inactive during stories, gymnastics, text entry, or modal dialogs.
+- Hub keys 1–5 select the five dock destinations. In chapter learning and challenge activities, keys 1–4 select the first to fourth visible answer; H requests a hint. Math answers, and any answers that contain digits, are shown without numbers in front, so "2. 12" is never read as 2.12; science and language answers keep theirs. These shortcuts are inactive during stories, gymnastics, text entry, or modal dialogs.
 - Enter/Space activate focused native controls or advance dialogue when appropriate. Chapter answer choices are native buttons, so Tab and Enter work as well as the number shortcuts.
 - Escape closes the current overlay, or opens Settings when no overlay is active.
 - Text inputs, textareas, selects, contenteditable regions and textboxes retain normal keyboard behavior. Native buttons and links keep browser-managed activation, preventing duplicate actions.

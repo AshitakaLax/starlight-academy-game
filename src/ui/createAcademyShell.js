@@ -14,8 +14,9 @@ import { createAcademyScene } from "../rendering/scenes/createAcademyScene.js";
 import { isRoutineUnlocked } from "../gameplay/gymnastics/gymnasticsCatalog.js";
 import { createPetCharacterPresentation, describePetGreeting } from "./petCharacter.js";
 import {
-  describeCompanionUnlock, describeIncorrectAnswer, describeNewCompanions, describeNextChapterAction,
-  describeQuestionSolved, describeRewardGrant, describeRunSummary, describeStars, describeUnlockRequirement
+  describeAnswerChoice, describeAnswerHelp, describeCompanionUnlock, describeIncorrectAnswer,
+  describeNewCompanions, describeNextChapterAction, describeQuestionSolved, describeRewardGrant,
+  describeRunSummary, describeStars, describeUnlockRequirement, shouldNumberAnswerChoices
 } from "./chapterMessages.js";
 
 const DESTINATIONS = Object.freeze({
@@ -1775,7 +1776,11 @@ export function createAcademyShell({
       renderChapterMeasurementStimulus(card, question.stimulus);
       renderChapterChimeraStimulus(card, question.stimulus);
       renderChapterChampionshipStimulus(card, question.stimulus);
-      appendChapterText(card, "p", "Choose with the mouse or press 1–4. Press H whenever you would like a hint.", "chapter-question-help");
+      const numberedChoices = shouldNumberAnswerChoices(question);
+      appendChapterText(card, "p", describeAnswerHelp({
+        numbered: numberedChoices,
+        choiceCount: question.choices?.length ?? 0
+      }), "chapter-question-help");
       const choices = documentRef.createElement("div");
       choices.className = "chapter-answer-grid";
       choices.setAttribute("role", "group");
@@ -1787,11 +1792,11 @@ export function createAcademyShell({
         button.dataset.chapterAnswer = String(choice);
         const tried = chapterAttempt?.hasTried(choice) === true;
         // A tried choice is marked with a symbol and words, not only a color, and cannot be chosen again.
-        button.textContent = (choiceIndex + 1) + ". " + String(choice) + (tried ? " ✕" : "");
+        const description = describeAnswerChoice(choice, choiceIndex, { numbered: numberedChoices, tried });
+        button.textContent = description.text;
         button.disabled = tried;
         if (tried) button.dataset.answerState = "tried";
-        button.setAttribute("aria-label", "Choice " + (choiceIndex + 1) + ", answer " + choice
-          + (tried ? ", already tried" : ""));
+        button.setAttribute("aria-label", description.label);
         choices.append(button);
       }
       card.append(choices);

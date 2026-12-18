@@ -1,9 +1,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
-  describeCompanionUnlock, describeIncorrectAnswer, describeNewCompanions, describeNextChapterAction,
-  describeQuestionSolved, describeRewardGrant, describeRunSummary, describeStars, describeUnlockRequirement
+  describeAnswerChoice, describeAnswerHelp, describeCompanionUnlock, describeIncorrectAnswer,
+  describeNewCompanions, describeNextChapterAction, describeQuestionSolved, describeRewardGrant,
+  describeRunSummary, describeStars, describeUnlockRequirement, shouldNumberAnswerChoices
 } from "../src/ui/chapterMessages.js";
+import { createAcademyContentRegistries } from "../src/validation/academyContent.js";
 
 test("progress after a correct answer uses the activity's own words or a plain default", () => {
   assert.equal(describeQuestionSolved({ metadata: { correctText: "Lantern lit!" }, solvedCount: 1, questionCount: 3 }),
@@ -58,4 +60,55 @@ test("the next-chapter button starts a new chapter or continues a saved one", ()
   assert.equal(describeNextChapterAction({ id: "chapter-04", title: "Tidal Patterns", status: "in-progress" }),
     "Continue Chapter 4: Tidal Patterns");
   assert.equal(describeNextChapterAction(null), "");
+});
+
+test("math answers are listed without numbers, so a number is never read as part of the answer", () => {
+  assert.equal(shouldNumberAnswerChoices({ skillIds: ["math.skip-count.by-5"], choices: [12, 15, 18, 20] }), false);
+  assert.equal(shouldNumberAnswerChoices({ skillIds: ["math.angles.classify"], choices: ["acute", "right"] }), false);
+  assert.equal(shouldNumberAnswerChoices({ skillIds: ["science.states"], choices: ["solid", "liquid", "gas"] }), true);
+  assert.equal(shouldNumberAnswerChoices({ skillIds: ["language.context-clues"], choices: ["brave", "tired"] }), true);
+  // Any answer with a digit in it goes unnumbered, whatever the subject.
+  assert.equal(shouldNumberAnswerChoices({ skillIds: ["science.moon"], choices: ["28 days", "a year"] }), false);
+  assert.equal(shouldNumberAnswerChoices({ choices: ["3/6", "1/2"] }), false);
+  assert.equal(shouldNumberAnswerChoices({ choices: ["north", "south"] }), true);
+  assert.equal(shouldNumberAnswerChoices(undefined), true);
+});
+
+test("every math question in the catalog shows its answers bare, and only math or digit answers do", () => {
+  const { activityRegistry, questionGeneratorRegistry } = createAcademyContentRegistries();
+  let mathQuestions = 0;
+  for (const definition of activityRegistry.list()) {
+    for (const tier of definition.supportedTiers) {
+      for (let seed = 0; seed < 5; seed += 1) {
+        const question = questionGeneratorRegistry.generate(definition, { seed: "numbering:" + seed, tier });
+        const isMath = question.skillIds.some((skillId) => skillId.startsWith("math."));
+        const hasDigits = question.choices.some((choice) => /\d/.test(String(choice)));
+        assert.equal(shouldNumberAnswerChoices(question), !isMath && !hasDigits, definition.id);
+        if (isMath) mathQuestions += 1;
+      }
+    }
+  }
+  assert.ok(mathQuestions > 0);
+});
+
+test("answer buttons carry a number only when the question is numbered, and say when they were tried", () => {
+  assert.deepEqual(describeAnswerChoice(15, 1, { numbered: false }), { text: "15", label: "Answer 15" });
+  assert.deepEqual(describeAnswerChoice(15, 1, { numbered: false, tried: true }),
+    { text: "15 ✕", label: "Answer 15, already tried" });
+  assert.deepEqual(describeAnswerChoice("liquid", 1), { text: "2. liquid", label: "Choice 2, answer liquid" });
+  assert.deepEqual(describeAnswerChoice("gas", 2, { tried: true }),
+    { text: "3. gas ✕", label: "Choice 3, answer gas, already tried" });
+});
+
+test("the help line names the keys for the answers on screen", () => {
+  assert.equal(describeAnswerHelp({ numbered: true, choiceCount: 4 }),
+    "Choose with the mouse or press 1–4. Press H whenever you would like a hint.");
+  assert.equal(describeAnswerHelp({ numbered: true, choiceCount: 2 }),
+    "Choose with the mouse or press 1 or 2. Press H whenever you would like a hint.");
+  assert.equal(describeAnswerHelp({ numbered: false, choiceCount: 4 }),
+    "Choose with the mouse or press 1–4 for the first to fourth answer. Press H whenever you would like a hint.");
+  assert.equal(describeAnswerHelp({ numbered: false, choiceCount: 3 }),
+    "Choose with the mouse or press 1–3 for the first, second or third answer. Press H whenever you would like a hint.");
+  assert.equal(describeAnswerHelp({ numbered: false, choiceCount: 2 }),
+    "Choose with the mouse or press 1 or 2 for the first or second answer. Press H whenever you would like a hint.");
 });
