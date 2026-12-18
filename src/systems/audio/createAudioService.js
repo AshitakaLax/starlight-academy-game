@@ -94,6 +94,11 @@ export function createAudioService({
     get started() { return started; },
     get unlocked() { return unlocked; },
     playSfx(effectId = "select") { return unlocked ? engine.playSfx(effectId) : false; },
+    /** Lowers the music for a named reason, such as a gymnastics routine's beat; 1 releases it. */
+    setMusicDuck(source, factor) {
+      if (typeof source !== "string" || !source) throw new TypeError("setMusicDuck needs a source name.");
+      return typeof engine.setMusicDuck === "function" ? engine.setMusicDuck(factor, source) : 1;
+    },
     getDiagnostics: () => Object.freeze({ started, unlocked })
   });
 }

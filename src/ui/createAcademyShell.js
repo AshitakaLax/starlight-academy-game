@@ -2507,6 +2507,17 @@ export function createAcademyShell({
     return windowRef?.performance?.now?.() ?? globalThis.performance?.now?.() ?? Date.now();
   }
 
+  let rhythmMusicDucked = false;
+
+  /** The music steps back while a routine counts in and plays its beats, so the beat leads. */
+  function syncRhythmMusic() {
+    const stage = gymnasticsSession?.getSnapshot?.().stage ?? null;
+    const duck = !panel.gymnasticsPanel.hidden && (stage === "count-in" || stage === "rhythm");
+    if (duck === rhythmMusicDucked) return;
+    rhythmMusicDucked = duck;
+    audioService?.setMusicDuck?.("gymnastics-rhythm", duck ? gameConfig.audio.rhythmMusicDuck : 1);
+  }
+
   function stopGymnasticsClock() {
     if (gymnasticsClock === null) return;
     const clear = windowRef?.clearInterval?.bind(windowRef) ?? globalThis.clearInterval;
@@ -2653,6 +2664,7 @@ export function createAcademyShell({
   }
 
   function renderGymnastics(statusMessage = null) {
+    syncRhythmMusic();
     if (!gymnasticsService) {
       panel.gymnasticsRoutineTitle.textContent = "Gymnastics is not connected";
       panel.gymnasticsRoutineDescription.textContent = "The routine engine will be available when its service is connected.";
@@ -3097,6 +3109,7 @@ export function createAcademyShell({
       gymnasticsCountInStartAt = null;
       gymnasticsRhythmStartAt = null;
     }
+    syncRhythmMusic();
     const wardrobeMode = dockId === "wardrobe";
     if (!wardrobeMode) coloringOpen = false;
     const coloringMode = wardrobeMode && coloringOpen;
@@ -3370,6 +3383,7 @@ export function createAcademyShell({
       if (disposed) return;
       disposed = true;
       academyScene.destroy();
+      if (rhythmMusicDucked) audioService?.setMusicDuck?.("gymnastics-rhythm", 1);
       stopGymnasticsClock();
       coloringService?.dispose?.();
       unsubscribe();

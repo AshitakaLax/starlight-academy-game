@@ -38,6 +38,9 @@ Each chapter unlocks after the one before it, and its two quests unlock with it.
 - **Wardrobe and coloring studio.** Star Gems from chapters and quests buy outfits, headwear, shoes and accessories.
   Chapters 1 and 10 award their own outfits. The coloring studio paints your own garment designs.
 - **Quest Board.** Every chapter and quest with its status, star rating and skills, plus a shelf of all 30 keepsakes.
+- **Music.** Five original fairy-tale pieces, one for each part of the academy: waltzes, a lullaby and a storybook
+  adventure for music box, harp, fairy flute and strings, all synthesized in the browser. The music steps back
+  while a gymnastics routine plays its beat.
 - **Comfort and access.** Larger text, reduced motion, separate music and effects volumes, and optional read-aloud
   narration. Every spoken instruction is also on screen. Keyboard shortcuts work alongside the mouse.
 - **Saves.** Progress saves automatically in the browser. Settings can export a JSON backup and import one.
@@ -101,6 +104,7 @@ tests but still awaits desktop-browser or learner verification.
 - [~] STEP-51 — Web hosting: every merge to `main` publishes the tested standalone HTML to GitHub Pages, after all checks pass in Chrome and Edge; verified served from a subpath in headless Chromium, and the live site plays with no external requests
 - [~] STEP-52 — Unnumbered math answers: math answers, and any answers with digits, show no number in front, so a shortcut number is never read as part of the answer; science and language answers keep theirs; keys 1–4 still pick the first to fourth answer; automated tests and Chromium browser QA pass; learner playtesting pending
 - [~] STEP-53 — Chapter shortcuts with nothing focused: during a question, 1–4 and H answer and ask for a hint even after a click beside the game, where 1–4 used to switch the dock and leave the chapter; automated tests and Chromium browser QA pass; learner playtesting pending
+- [~] STEP-54 — Fairy-tale music: five original synthesized pieces replace the single held chord per scene, with matching chime effects; the music steps back during a gymnastics routine's beat; automated tests, offline renders and Chromium browser QA pass; listening review pending
 
 ## Source layout
 
