@@ -14,8 +14,9 @@ import { createAcademyScene } from "../rendering/scenes/createAcademyScene.js";
 import { isRoutineUnlocked } from "../gameplay/gymnastics/gymnasticsCatalog.js";
 import { createPetCharacterPresentation, describePetGreeting } from "./petCharacter.js";
 import {
-  describeCompanionUnlock, describeIncorrectAnswer, describeNewCompanions, describeNextChapterAction,
-  describeQuestionSolved, describeRewardGrant, describeRunSummary, describeStars, describeUnlockRequirement
+  describeAnswerChoice, describeAnswerHelp, describeCompanionUnlock, describeIncorrectAnswer,
+  describeNewCompanions, describeNextChapterAction, describeQuestionSolved, describeRewardGrant,
+  describeRunSummary, describeStars, describeUnlockRequirement, shouldNumberAnswerChoices
 } from "./chapterMessages.js";
 
 const DESTINATIONS = Object.freeze({
@@ -1775,7 +1776,11 @@ export function createAcademyShell({
       renderChapterMeasurementStimulus(card, question.stimulus);
       renderChapterChimeraStimulus(card, question.stimulus);
       renderChapterChampionshipStimulus(card, question.stimulus);
-      appendChapterText(card, "p", "Choose with the mouse or press 1–4. Press H whenever you would like a hint.", "chapter-question-help");
+      const numberedChoices = shouldNumberAnswerChoices(question);
+      appendChapterText(card, "p", describeAnswerHelp({
+        numbered: numberedChoices,
+        choiceCount: question.choices?.length ?? 0
+      }), "chapter-question-help");
       const choices = documentRef.createElement("div");
       choices.className = "chapter-answer-grid";
       choices.setAttribute("role", "group");
@@ -1787,11 +1792,11 @@ export function createAcademyShell({
         button.dataset.chapterAnswer = String(choice);
         const tried = chapterAttempt?.hasTried(choice) === true;
         // A tried choice is marked with a symbol and words, not only a color, and cannot be chosen again.
-        button.textContent = (choiceIndex + 1) + ". " + String(choice) + (tried ? " ✕" : "");
+        const description = describeAnswerChoice(choice, choiceIndex, { numbered: numberedChoices, tried });
+        button.textContent = description.text;
         button.disabled = tried;
         if (tried) button.dataset.answerState = "tried";
-        button.setAttribute("aria-label", "Choice " + (choiceIndex + 1) + ", answer " + choice
-          + (tried ? ", already tried" : ""));
+        button.setAttribute("aria-label", description.label);
         choices.append(button);
       }
       card.append(choices);
@@ -1931,6 +1936,7 @@ export function createAcademyShell({
       ? activeChapterSession?.getSnapshot?.().currentActivity ?? null
       : null,
     getCurrentQuestion: () => chapterQuestion,
+    root,
     onAnswer: (answer) => submitChapterAnswer(answer),
     onHint: (question) => {
       chapterHintPresentation = hintService?.requestHint?.(question) ?? null;
@@ -2501,6 +2507,17 @@ export function createAcademyShell({
     return windowRef?.performance?.now?.() ?? globalThis.performance?.now?.() ?? Date.now();
   }
 
+  let rhythmMusicDucked = false;
+
+  /** The music steps back while a routine counts in and plays its beats, so the beat leads. */
+  function syncRhythmMusic() {
+    const stage = gymnasticsSession?.getSnapshot?.().stage ?? null;
+    const duck = !panel.gymnasticsPanel.hidden && (stage === "count-in" || stage === "rhythm");
+    if (duck === rhythmMusicDucked) return;
+    rhythmMusicDucked = duck;
+    audioService?.setMusicDuck?.("gymnastics-rhythm", duck ? gameConfig.audio.rhythmMusicDuck : 1);
+  }
+
   function stopGymnasticsClock() {
     if (gymnasticsClock === null) return;
     const clear = windowRef?.clearInterval?.bind(windowRef) ?? globalThis.clearInterval;
@@ -2647,6 +2664,7 @@ export function createAcademyShell({
   }
 
   function renderGymnastics(statusMessage = null) {
+    syncRhythmMusic();
     if (!gymnasticsService) {
       panel.gymnasticsRoutineTitle.textContent = "Gymnastics is not connected";
       panel.gymnasticsRoutineDescription.textContent = "The routine engine will be available when its service is connected.";
@@ -3091,6 +3109,7 @@ export function createAcademyShell({
       gymnasticsCountInStartAt = null;
       gymnasticsRhythmStartAt = null;
     }
+    syncRhythmMusic();
     const wardrobeMode = dockId === "wardrobe";
     if (!wardrobeMode) coloringOpen = false;
     const coloringMode = wardrobeMode && coloringOpen;
@@ -3328,7 +3347,10 @@ export function createAcademyShell({
 
   root.addEventListener("click", handleClick);
   root.addEventListener("input", handleInput);
-  root.addEventListener("keydown", handleChapterKeydown);
+  // The document hears keys pressed while focus is on the page rather than in the game, and
+  // before the window's hub shortcuts, which skip a key the chapter has already used.
+  const chapterKeyTarget = typeof documentRef.addEventListener === "function" ? documentRef : root;
+  chapterKeyTarget.addEventListener("keydown", handleChapterKeydown);
   panel.gymnasticsCanvas.addEventListener("pointerdown", handleGymnasticsPointerDown);
   panel.gymnasticsCanvas.addEventListener("pointermove", handleGymnasticsPointerMove);
   panel.gymnasticsCanvas.addEventListener("pointerup", handleGymnasticsPointerEnd);
@@ -3361,13 +3383,14 @@ export function createAcademyShell({
       if (disposed) return;
       disposed = true;
       academyScene.destroy();
+      if (rhythmMusicDucked) audioService?.setMusicDuck?.("gymnastics-rhythm", 1);
       stopGymnasticsClock();
       coloringService?.dispose?.();
       unsubscribe();
       unsubscribeVoices();
       root.removeEventListener("click", handleClick);
       root.removeEventListener("input", handleInput);
-      root.removeEventListener("keydown", handleChapterKeydown);
+      chapterKeyTarget.removeEventListener("keydown", handleChapterKeydown);
       panel.gymnasticsCanvas.removeEventListener("pointerdown", handleGymnasticsPointerDown);
       panel.gymnasticsCanvas.removeEventListener("pointermove", handleGymnasticsPointerMove);
       panel.gymnasticsCanvas.removeEventListener("pointerup", handleGymnasticsPointerEnd);

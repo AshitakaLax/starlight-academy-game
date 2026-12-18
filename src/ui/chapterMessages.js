@@ -95,3 +95,43 @@ export function describeNextChapterAction(nextChapter) {
   const number = chapterNumber(nextChapter.id);
   return verb + (number === null ? "" : " Chapter " + number) + ": " + nextChapter.title;
 }
+
+/**
+ * A number in front of a numeric answer reads as part of it ("2. 12" looks like 2.12), so math
+ * questions, and any question whose answers contain digits, list their answers without numbers.
+ */
+export function shouldNumberAnswerChoices(question) {
+  const skillIds = Array.isArray(question?.skillIds) ? question.skillIds : [];
+  if (skillIds.some((skillId) => String(skillId).startsWith("math."))) return false;
+  const choices = Array.isArray(question?.choices) ? question.choices : [];
+  return !choices.some((choice) => /\d/.test(String(choice)));
+}
+
+/** The visible text and the spoken label of one answer button. */
+export function describeAnswerChoice(choice, choiceIndex, { numbered = true, tried = false } = {}) {
+  const value = String(choice);
+  const position = choiceIndex + 1;
+  return Object.freeze({
+    text: (numbered ? position + ". " : "") + value + (tried ? " ✕" : ""),
+    label: (numbered ? "Choice " + position + ", answer " : "Answer ") + value + (tried ? ", already tried" : "")
+  });
+}
+
+const ANSWER_KEY_HELP = Object.freeze([
+  "press 1",
+  "press 1 or 2 for the first or second answer",
+  "press 1–3 for the first, second or third answer",
+  "press 1–4 for the first to fourth answer"
+]);
+
+/**
+ * The help line under a question. The 1–4 keys always choose answers by their place; when the
+ * answers carry no numbers, the line says which key picks which.
+ */
+export function describeAnswerHelp({ numbered = true, choiceCount = 4 } = {}) {
+  const count = Math.min(4, Math.max(1, Number.isSafeInteger(choiceCount) ? choiceCount : 4));
+  const keys = numbered
+    ? (count === 1 ? "press 1" : count === 2 ? "press 1 or 2" : "press 1–" + count)
+    : ANSWER_KEY_HELP[count - 1];
+  return "Choose with the mouse or " + keys + ". Press H whenever you would like a hint.";
+}

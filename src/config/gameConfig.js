@@ -7,7 +7,8 @@ export const gameConfig = Object.freeze({
     minimumViewport: Object.freeze({ width: 960, height: 540 })
   }),
   ui: Object.freeze({ defaultTextScale: "normal", defaultReducedMotion: false }),
-  audio: Object.freeze({ defaultMasterVolume: 70, defaultMusicVolume: 24, defaultSfxVolume: 55, defaultMuted: false }),
+  // While a gymnastics routine counts in and plays its beats, the music drops to this share so the beat leads.
+  audio: Object.freeze({ defaultMasterVolume: 70, defaultMusicVolume: 24, defaultSfxVolume: 55, defaultMuted: false, rhythmMusicDuck: 0.2 }),
   narration: Object.freeze({ defaultEnabled: false, defaultVoiceURI: "", defaultRate: 1 }),
   curriculum: Object.freeze({ defaultTier: "core", onboardingTier: "core", masteryWindowSize: 5, masteryRequiredIndependentCorrect: 4, adaptiveWindowSize: 5, promotionIndependentCorrect: 4, demotionMaximumCorrect: 1, evidenceHistoryLimit: 100 }),
   release: Object.freeze({ chapterCount: 10, sideQuestCount: 20, standaloneHtml: true, offlineRuntime: true }),

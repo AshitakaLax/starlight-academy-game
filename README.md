@@ -38,6 +38,9 @@ Each chapter unlocks after the one before it, and its two quests unlock with it.
 - **Wardrobe and coloring studio.** Star Gems from chapters and quests buy outfits, headwear, shoes and accessories.
   Chapters 1 and 10 award their own outfits. The coloring studio paints your own garment designs.
 - **Quest Board.** Every chapter and quest with its status, star rating and skills, plus a shelf of all 30 keepsakes.
+- **Music.** Five original fairy-tale pieces, one for each part of the academy: waltzes, a lullaby and a storybook
+  adventure for music box, harp, fairy flute and strings, all synthesized in the browser. The music steps back
+  while a gymnastics routine plays its beat.
 - **Comfort and access.** Larger text, reduced motion, separate music and effects volumes, and optional read-aloud
   narration. Every spoken instruction is also on screen. Keyboard shortcuts work alongside the mouse.
 - **Saves.** Progress saves automatically in the browser. Settings can export a JSON backup and import one.
@@ -98,7 +101,10 @@ tests but still awaits desktop-browser or learner verification.
 - [~] STEP-42 — Quest Board & Stars: all ten chapters and twenty optional quests appear with unlock/completion status, replay controls, skill mastery records, three-star personal-best scores, and lifetime-best preservation; regression tests cover replay improvements, save restoration, and once-only rewards; live browser/learner validation pending
 - [~] STEP-49 — Review and play-experience pass: answer feedback and learning-evidence fixes, mistake-based distractors, chapter-unlocked companions and gymnastics routines, a fix for replays locking later chapters, a live hub and completion screen, a keepsake shelf, and a larger wardrobe shop; automated tests and Chromium browser QA pass; Chrome/Edge and learner playtests pending
 - [~] STEP-50 — Playful companions: redrawn Pegasus, Phoenix and Nymph Kitten with expressive faces, idle life, a reaction for each care moment, a Say hi greeting and hub tricks; worn adornments move with the pet; reduced motion keeps still pictures; automated tests and Chromium browser QA pass; human visual review pending
-- [~] STEP-51 — Web hosting: every merge to `main` publishes the tested standalone HTML to GitHub Pages, after all checks pass in Chrome and Edge; verified served from a subpath in headless Chromium; the first live deployment waits for Pages to be enabled with GitHub Actions as its source
+- [~] STEP-51 — Web hosting: every merge to `main` publishes the tested standalone HTML to GitHub Pages, after all checks pass in Chrome and Edge; verified served from a subpath in headless Chromium, and the live site plays with no external requests
+- [~] STEP-52 — Unnumbered math answers: math answers, and any answers with digits, show no number in front, so a shortcut number is never read as part of the answer; science and language answers keep theirs; keys 1–4 still pick the first to fourth answer; automated tests and Chromium browser QA pass; learner playtesting pending
+- [~] STEP-53 — Chapter shortcuts with nothing focused: during a question, 1–4 and H answer and ask for a hint even after a click beside the game, where 1–4 used to switch the dock and leave the chapter; automated tests and Chromium browser QA pass; learner playtesting pending
+- [~] STEP-54 — Fairy-tale music: five original synthesized pieces replace the single held chord per scene, with matching chime effects; the music steps back during a gymnastics routine's beat; automated tests, offline renders and Chromium browser QA pass; listening review pending
 
 ## Source layout
 
@@ -160,7 +166,7 @@ See src/core/state/README.md for the store API and usage details.
 ## Input and navigation rules
 
 - Keyboard shortcuts are registered by screen and overlay context; modal overlays suspend background shortcuts.
-- Hub keys 1–5 select the five dock destinations. In chapter learning and challenge activities, keys 1–4 select the correspondingly numbered visible answer; H requests a hint. These shortcuts are inactive during stories, gymnastics, text entry, or modal dialogs.
+- Hub keys 1–5 select the five dock destinations. In chapter learning and challenge activities, keys 1–4 select the first to fourth visible answer; H requests a hint. Math answers, and any answers that contain digits, are shown without numbers in front, so "2. 12" is never read as 2.12; science and language answers keep theirs. During a question, 1–4 and H work even when nothing has focus, as after a click beside the game; they never switch the dock there. These shortcuts are inactive during stories, gymnastics, text entry, or modal dialogs.
 - Enter/Space activate focused native controls or advance dialogue when appropriate. Chapter answer choices are native buttons, so Tab and Enter work as well as the number shortcuts.
 - Escape closes the current overlay, or opens Settings when no overlay is active.
 - Text inputs, textareas, selects, contenteditable regions and textboxes retain normal keyboard behavior. Native buttons and links keep browser-managed activation, preventing duplicate actions.
