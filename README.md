@@ -44,7 +44,8 @@ Each chapter unlocks after the one before it, and its two quests unlock with it.
 
 ## Quick start
 
-To play, build the game (below) and open `dist/starlight-academy.html` in desktop Chrome or Edge.
+To play in the browser, open https://ashitakalax.github.io/starlight-academy-game/. Every merge to `main` publishes it there. To play offline, build the
+game (below) and open `dist/starlight-academy.html` in desktop Chrome or Edge.
 
 To develop, use Node.js 20 or newer:
 
@@ -97,6 +98,7 @@ tests but still awaits desktop-browser or learner verification.
 - [~] STEP-42 — Quest Board & Stars: all ten chapters and twenty optional quests appear with unlock/completion status, replay controls, skill mastery records, three-star personal-best scores, and lifetime-best preservation; regression tests cover replay improvements, save restoration, and once-only rewards; live browser/learner validation pending
 - [~] STEP-49 — Review and play-experience pass: answer feedback and learning-evidence fixes, mistake-based distractors, chapter-unlocked companions and gymnastics routines, a fix for replays locking later chapters, a live hub and completion screen, a keepsake shelf, and a larger wardrobe shop; automated tests and Chromium browser QA pass; Chrome/Edge and learner playtests pending
 - [~] STEP-50 — Playful companions: redrawn Pegasus, Phoenix and Nymph Kitten with expressive faces, idle life, a reaction for each care moment, a Say hi greeting and hub tricks; worn adornments move with the pet; reduced motion keeps still pictures; automated tests and Chromium browser QA pass; human visual review pending
+- [~] STEP-51 — Web hosting: every merge to `main` publishes the tested standalone HTML to GitHub Pages, after all checks pass in Chrome and Edge; verified served from a subpath in headless Chromium; the first live deployment waits for Pages to be enabled with GitHub Actions as its source
 
 ## Source layout
 
@@ -195,7 +197,9 @@ The build creates:
 dist/starlight-academy.html
 ~~~
 
-The GitHub Actions workflow in `.github/workflows/ci.yml` installs the locked dependencies with `npm ci`, then runs the syntax check, Node regression suite, standalone HTML build and release packaging on Node.js 20 and 22. It runs on pushes to the implementation branch or `main` and on pull requests targeting `main`; a newer push cancels the older run. A Windows browser-QA job also opens the built HTML by its local `file://` URL in branded Google Chrome and Microsoft Edge with network access disabled, then exercises chapter play, hints, quest unlocks, companion care, wardrobe purchases, save export/import, and restored progress.
+The GitHub Actions workflow in `.github/workflows/ci.yml` installs the locked dependencies with `npm ci`, then runs the syntax check, Node regression suite, standalone HTML build and release packaging on Node.js 20 and 22. It runs on pushes to the implementation branch or `main` and on pull requests targeting `main`; a newer push cancels the older run, except on `main`, where runs are never cancelled part-way. A Windows browser-QA job also opens the built HTML by its local `file://` URL in branded Google Chrome and Microsoft Edge with network access disabled, then exercises chapter play, hints, quest unlocks, companion care, wardrobe purchases, save export/import, and restored progress.
+
+A push to `main` (or a manual run of the workflow on `main`) then publishes the game to GitHub Pages at https://ashitakalax.github.io/starlight-academy-game/. The deploy job runs only when every other job has passed, Chrome and Edge included. It publishes the exact HTML file that the Node 20 job built and tested, as the site's `index.html`. The repository's Pages source must be set to **GitHub Actions** (Settings → Pages) for the deploy to succeed.
 
 Open that file locally in desktop Chrome or Edge. The packaging validator rejects external script references, stylesheet links, remote resource URLs, unexpanded template placeholders, and missing application mount points. The generated dist/ directory is intentionally excluded from source control.
 

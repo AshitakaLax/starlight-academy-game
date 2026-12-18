@@ -165,7 +165,7 @@ Important: `scripts/package-release.mjs` creates the source ZIP with `git archiv
 3. Verify `npm run verify-release` and the SHA-256 checksums.
 4. Inspect the release manifest's source commit and file list before distributing the package.
 
-The versioned package contains the standalone HTML, exact-commit source ZIP, release manifest, release notes, and checksums. The GitHub Actions artifact is the CI-published build output; do not claim a tagged GitHub Release exists unless one has actually been created.
+The versioned package contains the standalone HTML, exact-commit source ZIP, release manifest, release notes, and checksums. The GitHub Actions artifact is the CI-published build output, and a push to `main` also publishes that HTML to GitHub Pages once every CI job has passed. Do not claim a tagged GitHub Release exists unless one has actually been created.
 
 ## 10. Change and Git workflow
 
