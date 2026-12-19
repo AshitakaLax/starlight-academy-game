@@ -57,6 +57,14 @@ export { createGymnasticsEngine } from "./gameplay/gymnastics/gymnasticsEngine.j
 export { createInitialGymnasticsState, selectGymnasticsProgress } from "./gameplay/gymnastics/gymnasticsState.js";
 export { createGymnasticsActionDefinitions } from "./gameplay/gymnastics/gymnasticsActions.js";
 export { createGymnasticsService } from "./gameplay/gymnastics/createGymnasticsService.js";
+export {
+  createTumbleArenaCatalog, defaultTumbleArenas, describeTumbleCheer, describeTumbleMedal, describeTumbleTrick,
+  TUMBLE_MEDALS, TUMBLE_TUNING
+} from "./gameplay/gymnastics/tumbleArcadeCatalog.js";
+export { buildTumbleCourse, createTumbleRun, getTumbleSpeedAt } from "./gameplay/gymnastics/tumbleArcadeEngine.js";
+export { createInitialTumbleArcadeState, selectTumbleArcadeProgress } from "./gameplay/gymnastics/tumbleArcadeState.js";
+export { createTumbleArcadeActionDefinitions } from "./gameplay/gymnastics/tumbleArcadeActions.js";
+export { createTumbleArcadeService } from "./gameplay/gymnastics/createTumbleArcadeService.js";
 
 export { createChapterCatalog, createChapterDefinition, validateChapterDefinition } from "./gameplay/chapter-runtime/chapterCatalog.js";
 export { createInitialChapterRuntimeState, hasCompletedChapter, selectChapterRuntimeProgress } from "./gameplay/chapter-runtime/chapterRuntimeState.js";

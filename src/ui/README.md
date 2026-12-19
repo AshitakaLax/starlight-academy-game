@@ -37,3 +37,12 @@ The Quests destination uses the chapter runtime snapshot and curriculum evidence
 - The hop dial and the ribbon are sliders: arrow, Page, Home and End keys move them, typed digits set them, and Enter checks the answer. Balance weights and baskets are buttons. The tilt of the beam and every other state are also written out, and the balance's status line is announced.
 - The keys 1–4 pick from the answers on screen (`getAnswerChoices`); with none showing, they do nothing rather than reach the dock shortcuts.
 - Around every question: a trail of stars (one per question, also given as "1 of 3 stars lit"), a first-try streak from two answers in a row, and the active pet, or Professor Hoot before a pet has joined, in a speech bubble that holds the feedback. The pet flips for a correct answer and giggles kindly at a miss. A correct answer bursts into sparkles and a miss wobbles the answer area; reduced motion leaves out the sparkles and keeps everything still. None of this is saved.
+
+## Starlight Tumble arcade
+
+- The Gymnastics Studio shows a Play Starlight Tumble card, hidden during a chapter's gymnastics activity. It opens the arcade panel in place of the studio; "Back to the studio" returns and focuses the card's button again. Leaving the Gymnastics dock closes the arcade.
+- `tumbleArcadeView.js` owns the panel: a lobby with how to play, the arenas (a locked one is a disabled button that says what opens it) and a live preview; play, with the HUD, the stage and the companion's cheers; and results, with the medal, stats, the next goal and any arena just opened. Focus moves to Start, then the stage, then the results heading.
+- The stage is one native button, so Space, Enter, a click and a tap all reach it; the up arrow and W also jump. Holding a key or the pointer is a hold. P pauses, and keys 1–5 are ignored during a run. Hiding the page, leaving the window or opening an overlay pauses the run.
+- The score, combo, stars and progress bar are text; the progress bar has `aria-valuetext`, and the cheer line is a polite live region, so nothing depends on the canvas or on color.
+- The view keeps the animation-frame loop and steps the engine; the canvas drawing in `src/rendering/scenes/drawTumbleArena.js` only reads snapshots. It plays the arcade's galop and effects through the audio service.
+
