@@ -124,6 +124,7 @@ export function createTumbleArcadeView({
   let padHeld = false;
   let cheerTurn = 0;
   let springCheers = 0;
+  let finishCheer = "";
   let reaction = { kind: "idle", until: 0 };
   let shownReaction = null;
   let crowdCheerAt = null;
@@ -265,11 +266,13 @@ export function createTumbleArcadeView({
         crowdCheerAt = now();
       } else if (event.type === "finish") {
         sfx("finish");
-        setCheer(cheerLine("finish") + " " + (event.flawless ? "Flawless bonus" : "Finish bonus") + " +" + formatPoints(event.points) + ".");
+        finishCheer = cheerLine("finish") + " " + (event.flawless ? "Flawless bonus" : "Finish bonus") + " +" + formatPoints(event.points) + ".";
+        setCheer(finishCheer);
         addEffect({ kind: "confetti", x: 0, height: 0 });
         react("play");
         crowdCheerAt = now();
       } else if (event.type === "complete") {
+        if (finishCheer) setCheer(finishCheer);
         finishRun();
       }
     }
@@ -301,6 +304,7 @@ export function createTumbleArcadeView({
     effects = [];
     trail = [];
     springCheers = 0;
+    finishCheer = "";
     lastFrameAt = null;
     mode = "play";
     setCheer(cheerLine("ready") + " 3…");
