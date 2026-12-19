@@ -11,7 +11,7 @@ import { hasCompletedChapter } from "../gameplay/chapter-runtime/chapterRuntimeS
 import { gameConfig } from "../config/gameConfig.js";
 import { renderColoringCanvas } from "../gameplay/coloring/renderColoringCanvas.js";
 import { createAcademyScene } from "../rendering/scenes/createAcademyScene.js";
-import { isRoutineUnlocked } from "../gameplay/gymnastics/gymnasticsCatalog.js";
+import { GYMNASTICS_MOVES, findGymnasticsMoveByKey, isRoutineUnlocked } from "../gameplay/gymnastics/gymnasticsCatalog.js";
 import { createPetCharacterPresentation, describePetGreeting } from "./petCharacter.js";
 import {
   describeAnswerChoice, describeAnswerHelp, describeCompanionUnlock, describeGameHelp, describeGameStart,
@@ -27,6 +27,8 @@ import {
 import { renderActivityGame } from "./activityGameView.js";
 import { createTumbleArcadeView } from "./tumbleArcadeView.js";
 import { describeTumblePalette } from "../rendering/scenes/drawTumbleArena.js";
+import { drawGymnasticsStudio } from "../rendering/scenes/drawGymnasticsStudio.js";
+import { createGymnastPoseIconMarkup } from "../rendering/scenes/gymnastFigure.js";
 
 const DESTINATIONS = Object.freeze({
   chapters: Object.freeze({
@@ -40,7 +42,7 @@ const DESTINATIONS = Object.freeze({
   gymnastics: Object.freeze({
     kicker: "MOVEMENT & MUSIC",
     title: "Find your rhythm. Make it shine.",
-    description: "Trace graceful movement paths and tap along to the music, or flip across the floor in the Starlight Tumble arcade.",
+    description: "Copy the Star Coach's poses and tap along to the music, or flip across the floor in the Starlight Tumble arcade.",
     heroTitle: "Move to the beat of your own magic.",
     heroDescription: "The gymnastics studio pairs visual movement paths with musical beats. Practice, keep going, and celebrate your progress.",
     button: "Return to the chapter path"
@@ -167,7 +169,7 @@ const MARKUP = String.raw`<div class="academy-shell" data-text-scale="normal" da
       <section class="gymnastics-panel" data-gymnastics-panel hidden aria-labelledby="gymnastics-panel-title">
         <div class="gymnastics-panel-heading">
           <div><p class="academy-overline">MOVEMENT &amp; MUSIC</p><h2 id="gymnastics-panel-title">Gymnastics Studio</h2>
-            <p>Preview a routine, trace the glowing ribbon, and tap along with the stars. You can take your time, skip a trace, and finish every routine.</p></div>
+            <p>Watch the Star Coach, copy a growing chain of poses, then dance them to the beat. A slip earns another look, and every routine reaches its finish.</p></div>
           <span class="gymnastics-heading-symbol" aria-hidden="true">✧</span>
         </div>
         <article class="tumble-teaser" data-tumble-teaser hidden>
@@ -181,31 +183,34 @@ const MARKUP = String.raw`<div class="academy-shell" data-text-scale="normal" da
           <div class="gymnastics-routine-copy">
             <p class="academy-overline">YOUR ROUTINE</p>
             <h3 data-gymnastics-routine-title>Starlight Ribbon Waltz</h3>
-            <p data-gymnastics-routine-description>Follow the ribbon, then tap each star as the music reaches its beat.</p>
+            <p data-gymnastics-routine-description>Copy the coach's poses, then tap each star as the music reaches its beat.</p>
             <p class="gymnastics-stats" data-gymnastics-stats>Practice records will appear here.</p>
             <button class="wardrobe-primary-action" type="button" data-gymnastics-action="start">Begin practice</button>
           </div>
-          <span class="gymnastics-ribbon-art" aria-hidden="true">〰 ✦ 〰</span>
+          <span class="gymnastics-ribbon-art" aria-hidden="true">✶ ✦ ✶</span>
         </article>
         <section class="gymnastics-practice" data-gymnastics-practice hidden aria-label="Routine practice">
           <p class="gymnastics-status" data-gymnastics-status role="status" aria-live="polite">Your routine is ready.</p>
           <div class="gymnastics-canvas-frame">
-            <canvas class="gymnastics-canvas" data-gymnastics-canvas width="720" height="360" role="img" aria-label="Trace the glowing ribbon path with your mouse"></canvas>
+            <canvas class="gymnastics-canvas" data-gymnastics-canvas width="720" height="360" role="img" aria-label="The Star Coach and your gymnast on the studio floor"></canvas>
           </div>
-          <p class="gymnastics-canvas-help" data-gymnastics-canvas-help>Preview the glowing ribbon, then trace it with your mouse during practice.</p>
-          <div class="gymnastics-practice-actions" data-gymnastics-trace-actions hidden>
-            <button class="wardrobe-primary-action" type="button" data-gymnastics-action="finish-trace">Finish tracing and continue</button>
-            <span>You may finish whenever you are ready. A skipped trace simply receives its own score.</span>
+          <div class="gymnastics-moves" data-gymnastics-moves hidden>
+            <div class="gymnastics-move-pad" data-gymnastics-move-pad role="group" aria-label="Copy the coach's poses" aria-describedby="gymnastics-moves-help"></div>
+            <div class="gymnastics-practice-actions">
+              <button class="wardrobe-secondary-action" type="button" data-gymnastics-action="skip-moves">Skip to the beat</button>
+              <span id="gymnastics-moves-help">Arrow keys work too: ↑ star jump, ← arabesque, → split leap, ↓ tuck jump. A slip earns one more look.</span>
+            </div>
           </div>
           <div class="gymnastics-practice-actions" data-gymnastics-rhythm-actions hidden>
             <button class="wardrobe-primary-action gymnastics-beat-button" type="button" data-gymnastics-action="tap-beat">✦ Tap the beat</button>
             <span>Each star has a generous timing window. Miss one? Keep going to the next.</span>
           </div>
+          <p class="gymnastics-canvas-help" data-gymnastics-canvas-help>The Star Coach shows a chain of poses. Copy them with the pose buttons or the arrow keys.</p>
           <section class="gymnastics-result" data-gymnastics-result hidden aria-labelledby="gymnastics-result-title">
             <h3 id="gymnastics-result-title">Routine complete!</h3>
             <p class="gymnastics-stars" data-gymnastics-stars aria-label="Star rating">☆☆☆</p>
             <div class="gymnastics-score-grid">
-              <div><span>Tracing accuracy</span><strong data-gymnastics-trace-score>0%</strong></div>
+              <div><span>Mirror Moves</span><strong data-gymnastics-moves-score>0%</strong></div>
               <div><span>Rhythm timing</span><strong data-gymnastics-rhythm-score>0%</strong></div>
               <div><span>Combined score</span><strong data-gymnastics-combined-score>0%</strong></div>
             </div>
@@ -483,12 +488,13 @@ export function createAcademyShell({
     gymnasticsCanvas: requireElement(root, "[data-gymnastics-canvas]"),
     gymnasticsCanvasHelp: requireElement(root, "[data-gymnastics-canvas-help]"),
     gymnasticsStart: requireElement(root, '[data-gymnastics-action="start"]'),
-    gymnasticsTraceActions: requireElement(root, "[data-gymnastics-trace-actions]"),
+    gymnasticsMoves: requireElement(root, "[data-gymnastics-moves]"),
+    gymnasticsMovePad: requireElement(root, "[data-gymnastics-move-pad]"),
     gymnasticsRhythmActions: requireElement(root, "[data-gymnastics-rhythm-actions]"),
     gymnasticsBeat: requireElement(root, '[data-gymnastics-action="tap-beat"]'),
     gymnasticsResult: requireElement(root, "[data-gymnastics-result]"),
     gymnasticsStars: requireElement(root, "[data-gymnastics-stars]"),
-    gymnasticsTraceScore: requireElement(root, "[data-gymnastics-trace-score]"),
+    gymnasticsMovesScore: requireElement(root, "[data-gymnastics-moves-score]"),
     gymnasticsRhythmScore: requireElement(root, "[data-gymnastics-rhythm-score]"),
     gymnasticsCombinedScore: requireElement(root, "[data-gymnastics-combined-score]"),
     tumbleTeaser: requireElement(root, "[data-tumble-teaser]"),
@@ -594,14 +600,13 @@ export function createAcademyShell({
   let chapterGymnasticsCompleted = false;
   let gymnasticsSession = null;
   let gymnasticsClock = null;
-  let gymnasticsPointerActive = false;
   let gymnasticsRecorded = false;
   let gymnasticsCueRoutine = null;
   let selectedGymnasticsRoutineId = null;
-  let gymnasticsCountInStartAt = null;
   let gymnasticsCountInCueBeat = 0;
-  let gymnasticsRhythmStartAt = null;
   let gymnasticsRhythmCueIndex = 0;
+  let gymnasticsPoseCue = null;
+  let gymnasticsFeedback = null;
   let gymnasticsStatusMessage = "Your routine is ready when you are.";
 
   function setSettingsMessage(message, kind = "info") {
@@ -2041,7 +2046,7 @@ export function createAcademyShell({
     if (activity.type === "gymnastics") {
       const card = documentRef.createElement("div");
       card.className = "chapter-story-scene";
-      appendChapterText(card, "p", "Your movement studio is ready below. Start the ribbon routine, trace at your own pace, then tap along with each star. A missed beat never stops the routine.");
+      appendChapterText(card, "p", "Your movement studio is ready below. Start the routine, copy the Star Coach's poses, then tap along with each star. A missed pose or beat never stops the routine.");
       appendChapterText(card, "p", "The activity is saved when the routine reaches its finish. You may also skip this step and return to it on a replay.");
       body.append(card);
       return;
@@ -2668,7 +2673,6 @@ export function createAcademyShell({
         if (activeChapterSession.getSnapshot().currentActivity?.type === "gymnastics") {
           stopGymnasticsClock();
           gymnasticsSession = null;
-          gymnasticsPointerActive = false;
           gymnasticsCueRoutine = null;
           chapterGymnasticsCompleted = false;
         }
@@ -2702,7 +2706,6 @@ export function createAcademyShell({
         if (gymnasticsSession && gymnasticsSession.getSnapshot().stage !== "completed") {
           stopGymnasticsClock();
           gymnasticsSession = null;
-          gymnasticsPointerActive = false;
           gymnasticsCueRoutine = null;
           chapterGymnasticsCompleted = false;
         }
@@ -2738,85 +2741,54 @@ export function createAcademyShell({
     gymnasticsClock = null;
   }
 
+  const MOVE_ARROWS = Object.freeze(Object.fromEntries(GYMNASTICS_MOVES.map((move) => [move.id, move.arrow])));
+  const MOVE_TITLES = Object.freeze(Object.fromEntries(GYMNASTICS_MOVES.map((move) => [move.id, move.title])));
+
+  /** Builds the four pose buttons once; each names its pose and shows its arrow key. */
+  function buildMovePad() {
+    panel.gymnasticsMovePad.replaceChildren(...GYMNASTICS_MOVES.map((move) => {
+      const button = documentRef.createElement("button");
+      button.type = "button";
+      button.className = "gymnastics-move";
+      button.dataset.gymnasticsAction = "choose-move";
+      button.dataset.moveId = move.id;
+      button.setAttribute("aria-keyshortcuts", move.key);
+      button.title = move.cue;
+      const art = documentRef.createElement("span");
+      art.className = "gymnastics-move-art";
+      art.innerHTML = createGymnastPoseIconMarkup(move.id);
+      const name = documentRef.createElement("strong");
+      name.textContent = move.title;
+      const key = documentRef.createElement("span");
+      key.className = "gymnastics-move-key";
+      key.setAttribute("aria-hidden", "true");
+      key.textContent = move.arrow;
+      button.append(art, name, key);
+      return button;
+    }));
+  }
+
   function drawGymnasticsCanvas(snapshot = gymnasticsSession?.getSnapshot?.() ?? null) {
     const canvas = panel.gymnasticsCanvas;
     const context = canvas.getContext?.("2d");
     const routine = gymnasticsService ? getDisplayedRoutine() : null;
     if (!context || !routine) return;
-    const width = canvas.width;
-    const height = canvas.height;
+    const width = 720;
+    const height = 360;
+    const ratio = Math.min(2, Math.max(1, windowRef?.devicePixelRatio ?? 1));
+    if (canvas.width !== Math.round(width * ratio)) {
+      canvas.width = Math.round(width * ratio);
+      canvas.height = Math.round(height * ratio);
+    }
+    context.setTransform?.(ratio, 0, 0, ratio, 0, 0);
     context.clearRect(0, 0, width, height);
-    context.fillStyle = "#fbf8fd";
-    context.fillRect(0, 0, width, height);
-    context.fillStyle = "rgba(137, 111, 165, .12)";
-    for (let x = 24; x < width; x += 36) {
-      for (let y = 24; y < height; y += 36) {
-        context.beginPath();
-        context.arc(x, y, 1.5, 0, Math.PI * 2);
-        context.fill();
-      }
-    }
-    const path = routine.tracePath;
-    const px = (point) => ({ x: point.x * width, y: point.y * height });
-    context.save();
-    context.lineCap = "round";
-    context.lineJoin = "round";
-    context.beginPath();
-    path.forEach((point, index) => {
-      const position = px(point);
-      if (index === 0) context.moveTo(position.x, position.y);
-      else context.lineTo(position.x, position.y);
+    drawGymnasticsStudio(context, {
+      width, height, routine, snapshot,
+      now: gymnasticsNow(),
+      reducedMotion: shell.dataset.reducedMotion === "true",
+      palette: getTumblePalette(),
+      moveArrows: MOVE_ARROWS
     });
-    context.strokeStyle = "rgba(151, 120, 182, .23)";
-    context.lineWidth = 28;
-    context.stroke();
-    context.setLineDash([9, 10]);
-    context.strokeStyle = "#a98cc3";
-    context.lineWidth = 6;
-    context.stroke();
-    context.setLineDash([]);
-    for (let index = 0; index < path.length; index += 1) {
-      const position = px(path[index]);
-      context.beginPath();
-      context.arc(position.x, position.y, index === 0 ? 10 : 5, 0, Math.PI * 2);
-      context.fillStyle = index === 0 ? "#8e6db1" : "#c6b2d8";
-      context.fill();
-    }
-    if (snapshot?.tracePoints?.length) {
-      context.beginPath();
-      snapshot.tracePoints.forEach((point, index) => {
-        const position = px(point);
-        if (index === 0) context.moveTo(position.x, position.y);
-        else context.lineTo(position.x, position.y);
-      });
-      context.strokeStyle = "#e18bb6";
-      context.lineWidth = 9;
-      context.shadowColor = "rgba(225, 139, 182, .35)";
-      context.shadowBlur = 8;
-      context.stroke();
-      context.shadowBlur = 0;
-    }
-    if (snapshot?.stage === "rhythm" && snapshot.nextCheckpointId) {
-      const index = snapshot.checkpoints.findIndex((checkpoint) => checkpoint.id === snapshot.nextCheckpointId);
-      const progress = Math.max(0, index) / Math.max(1, snapshot.checkpoints.length - 1);
-      const segmentPosition = progress * (path.length - 1);
-      const segmentIndex = Math.min(path.length - 2, Math.floor(segmentPosition));
-      const amount = segmentPosition - segmentIndex;
-      const a = path[segmentIndex], b = path[segmentIndex + 1];
-      const marker = px({ x: a.x + (b.x - a.x) * amount, y: a.y + (b.y - a.y) * amount });
-      context.beginPath();
-      context.arc(marker.x, marker.y, 17, 0, Math.PI * 2);
-      context.fillStyle = "#f4c86b";
-      context.shadowColor = "rgba(244, 200, 107, .8)";
-      context.shadowBlur = 18;
-      context.fill();
-      context.shadowBlur = 0;
-      context.beginPath();
-      context.arc(marker.x, marker.y, 6, 0, Math.PI * 2);
-      context.fillStyle = "#fff";
-      context.fill();
-    }
-    context.restore();
   }
 
   function routineIsUnlocked(routine) {
@@ -2897,37 +2869,45 @@ export function createAcademyShell({
       panel.gymnasticsPractice.hidden = false;
       panel.gymnasticsStart.hidden = false;
       panel.gymnasticsStart.textContent = "Begin practice";
-      panel.gymnasticsTraceActions.hidden = true;
+      panel.gymnasticsMoves.hidden = true;
       panel.gymnasticsRhythmActions.hidden = true;
       panel.gymnasticsResult.hidden = true;
       panel.gymnasticsBeat.disabled = true;
-      panel.gymnasticsCanvasHelp.textContent = "Preview the glowing ribbon, then trace it with your mouse during practice. You can skip tracing whenever you like.";
-      panel.gymnasticsStatus.textContent = statusMessage ?? gymnasticsStatusMessage;
+      panel.gymnasticsCanvasHelp.hidden = false;
+      setText(panel.gymnasticsCanvasHelp, "The Star Coach shows a chain of poses, one on each beat. Copy them with the pose buttons or the arrow keys, then dance them to the music.");
+      setText(panel.gymnasticsStatus, statusMessage ?? gymnasticsStatusMessage);
       drawGymnasticsCanvas(null);
       return;
     }
     const snapshot = gymnasticsSession.getSnapshot();
+    const focused = documentRef.activeElement;
+    const focusOnStageControl = Boolean(focused)
+      && (panel.gymnasticsMoves.contains(focused) || panel.gymnasticsRhythmActions.contains(focused));
+    const beatShown = snapshot.stage === "count-in" || snapshot.stage === "rhythm";
     panel.gymnasticsPractice.hidden = false;
     panel.gymnasticsStart.hidden = snapshot.stage !== "completed";
     panel.gymnasticsStart.textContent = "Practice again";
-    panel.gymnasticsTraceActions.hidden = snapshot.stage !== "tracing";
-    panel.gymnasticsRhythmActions.hidden = snapshot.stage !== "rhythm";
+    panel.gymnasticsMoves.hidden = snapshot.stage !== "moves";
+    panel.gymnasticsRhythmActions.hidden = !beatShown;
     panel.gymnasticsResult.hidden = snapshot.stage !== "completed";
-    panel.gymnasticsBeat.disabled = snapshot.stage !== "rhythm";
-    panel.gymnasticsCanvasHelp.textContent = snapshot.stage === "rhythm"
+    panel.gymnasticsBeat.disabled = !beatShown;
+    panel.gymnasticsBeat.setAttribute("aria-disabled", String(snapshot.stage !== "rhythm"));
+    // The pose pad carries its own help while it shows.
+    panel.gymnasticsCanvasHelp.hidden = snapshot.stage === "moves";
+    renderMovePad(snapshot);
+    // A control that just hid takes the keyboard's place with it: hand it on to the next stage.
+    if (focusOnStageControl && focused.closest?.("[hidden]")) {
+      (snapshot.stage === "completed" ? panel.gymnasticsStart : panel.gymnasticsBeat).focus?.({ preventScroll: true });
+    }
+    setText(panel.gymnasticsCanvasHelp, snapshot.stage === "rhythm" || snapshot.stage === "count-in"
       ? "Listen for the soft tick and tap the star. You can use the button or press Space when it is focused."
-      : "During tracing, drag your mouse along the glowing ribbon, then continue to the rhythm.";
-    panel.gymnasticsStatus.textContent = statusMessage ?? (
-      snapshot.stage === "count-in" ? "Get ready! Count-in: " + snapshot.countInBeat
-        : snapshot.stage === "tracing" ? "Trace the glowing ribbon. Move along the path, then choose Continue when you are ready."
-          : snapshot.stage === "rhythm" ? "Star " + (snapshot.checkpoints.length - snapshot.checkpoints.filter((checkpoint) => checkpoint.status !== "pending").length + 1)
-            + " of " + snapshot.checkpoints.length + " is waiting. Tap with the beat; a missed star never ends your routine."
-            : snapshot.stage === "completed" ? "Routine complete! Your tracing and rhythm scores are saved separately. Lovely work!"
-              : "Your routine is ready.");
+      : "Watch the Star Coach, then copy each pose with the buttons or the arrow keys. Practice again whenever you like.");
+    const feedback = gymnasticsFeedback?.key === describeFeedbackMoment(snapshot) ? gymnasticsFeedback.text : null;
+    setText(panel.gymnasticsStatus, statusMessage ?? feedback ?? describeGymnasticsStatus(snapshot));
     if (snapshot.stage === "completed") {
       panel.gymnasticsStars.textContent = "★".repeat(snapshot.starRating) + "☆".repeat(3 - snapshot.starRating);
       panel.gymnasticsStars.setAttribute("aria-label", snapshot.starRating + " out of 3 stars");
-      panel.gymnasticsTraceScore.textContent = snapshot.traceAccuracyScore + "%";
+      panel.gymnasticsMovesScore.textContent = snapshot.movesScore + "%";
       panel.gymnasticsRhythmScore.textContent = snapshot.rhythmTimingScore + "%";
       panel.gymnasticsCombinedScore.textContent = snapshot.combinedScore + "%";
       if (!gymnasticsRecorded) {
@@ -2943,6 +2923,79 @@ export function createAcademyShell({
     drawGymnasticsCanvas(snapshot);
   }
 
+  function setText(element, text) {
+    if (element.textContent !== text) element.textContent = text;
+  }
+
+  /** Lights the pose the coach is showing, and marks the pad as waiting while the coach shows. */
+  function renderMovePad(snapshot) {
+    const moves = snapshot.stage === "moves" ? snapshot.moves : null;
+    const shown = moves?.phase === "show" ? moves.sequence[moves.shownIndex] : null;
+    const yourTurn = moves?.phase === "copy";
+    panel.gymnasticsMovePad.dataset.phase = moves?.phase ?? "";
+    for (const button of panel.gymnasticsMovePad.querySelectorAll?.("[data-move-id]") ?? []) {
+      button.dataset.showing = String(button.dataset.moveId === shown);
+      button.setAttribute("aria-disabled", String(!yourTurn));
+    }
+  }
+
+  /**
+   * A moment in the routine: a pose shown, a pose copied, a star resolved. Feedback from a tap
+   * stays on the status line until the routine moves on to the next moment.
+   */
+  function describeFeedbackMoment(snapshot) {
+    const moves = snapshot.moves;
+    if (snapshot.stage === "moves") {
+      return ["moves", moves.roundIndex, moves.attempt, moves.phase, moves.shownIndex, moves.enteredCount].join(":");
+    }
+    if (snapshot.stage === "rhythm") {
+      return "rhythm:" + snapshot.checkpoints.filter((checkpoint) => checkpoint.status !== "pending").length;
+    }
+    return snapshot.stage;
+  }
+
+  function showGymnasticsFeedback(text) {
+    const snapshot = gymnasticsSession.getSnapshot();
+    gymnasticsFeedback = snapshot.stage === "completed" ? null : { key: describeFeedbackMoment(snapshot), text };
+    renderGymnastics();
+  }
+
+  /** The status line, written out so every pose, slip and round is announced in words. */
+  function describeGymnasticsStatus(snapshot) {
+    const moves = snapshot.moves;
+    if (snapshot.stage === "moves") {
+      const round = "Round " + (moves.roundIndex + 1) + " of " + moves.roundCount;
+      const expected = moves.lastEntry ? MOVE_TITLES[moves.lastEntry.expectedId] : "";
+      switch (moves.phase) {
+        case "watch":
+          return "Watch the Star Coach! " + round + " has " + moves.roundLength + " poses.";
+        case "show":
+          return (moves.attempt === 2 ? "One more look. " : "") + "The coach shows pose " + (moves.shownIndex + 1)
+            + " of " + moves.roundLength + ": " + MOVE_TITLES[moves.sequence[moves.shownIndex]] + ".";
+        case "copy":
+          return "Your turn! Copy pose " + (moves.enteredCount + 1) + " of " + moves.roundLength + ".";
+        case "oops":
+          return "Almost! The coach did a " + expected + " there. Watch once more.";
+        case "next":
+          return "Good try! The coach did a " + expected + " there. On to the next round.";
+        case "cheer":
+          return moves.roundIndex + 1 < moves.roundCount
+            ? "You copied all " + moves.roundLength + " poses! The next round adds one more."
+            : "You copied the whole chain! Now dance it to the music.";
+        default:
+          return "Your routine is under way.";
+      }
+    }
+    if (snapshot.stage === "count-in") return "Now dance it to the music! Count-in: " + snapshot.countInBeat;
+    if (snapshot.stage === "rhythm") {
+      const resolved = snapshot.checkpoints.filter((checkpoint) => checkpoint.status !== "pending").length;
+      return "Star " + Math.min(resolved + 1, snapshot.checkpoints.length) + " of " + snapshot.checkpoints.length
+        + " is waiting. Tap with the beat; a missed star never ends your routine.";
+    }
+    if (snapshot.stage === "completed") return "Routine complete! Your Mirror Moves and rhythm scores are saved separately. Lovely work!";
+    return "Your routine is ready.";
+  }
+
   function startGymnasticsClock() {
     stopGymnasticsClock();
     const schedule = windowRef?.setInterval?.bind(windowRef) ?? globalThis.setInterval;
@@ -2951,30 +3004,7 @@ export function createAcademyShell({
       try {
         const now = gymnasticsNow();
         const snapshot = gymnasticsSession.update(now);
-        if (snapshot.stage === "count-in" && gymnasticsCueRoutine && gymnasticsCountInStartAt !== null) {
-          const interval = 60000 / gymnasticsCueRoutine.bpm;
-          let cueDue = false;
-          while (gymnasticsCountInCueBeat < gymnasticsCueRoutine.countInBeats
-              && now >= gymnasticsCountInStartAt + gymnasticsCountInCueBeat * interval) {
-            gymnasticsCountInCueBeat += 1;
-            cueDue = true;
-          }
-          if (cueDue) audioService?.playSfx?.("beat");
-        }
-        if (snapshot.stage === "rhythm" && gymnasticsCueRoutine && gymnasticsRhythmStartAt !== null) {
-          const interval = 60000 / gymnasticsCueRoutine.bpm;
-          let cueDue = false;
-          while (gymnasticsRhythmCueIndex < gymnasticsCueRoutine.beatCheckpoints.length
-              && now >= gymnasticsRhythmStartAt + gymnasticsCueRoutine.beatCheckpoints[gymnasticsRhythmCueIndex] * interval) {
-            gymnasticsRhythmCueIndex += 1;
-            cueDue = true;
-          }
-          if (cueDue) audioService?.playSfx?.("beat");
-        }
-        if (snapshot.stage === "tracing") {
-          stopGymnasticsClock();
-          gymnasticsCountInStartAt = null;
-        }
+        playGymnasticsCues(snapshot, now);
         if (snapshot.stage === "completed") stopGymnasticsClock();
         renderGymnastics();
         if (snapshot.stage === "completed" && !chapterGymnasticsCompleted
@@ -2995,6 +3025,37 @@ export function createAcademyShell({
     }, 50);
   }
 
+  /** Each pose the coach shows chimes its own note; the count-in and each beat tick. */
+  function playGymnasticsCues(snapshot, now) {
+    const routine = gymnasticsCueRoutine;
+    if (!routine) return;
+    const interval = 60000 / routine.bpm;
+    const moves = snapshot.moves;
+    if (snapshot.stage === "moves" && moves.phase === "show") {
+      const cue = moves.roundIndex + ":" + moves.attempt + ":" + moves.shownIndex;
+      if (cue !== gymnasticsPoseCue) {
+        gymnasticsPoseCue = cue;
+        audioService?.playSfx?.("pose-" + moves.sequence[moves.shownIndex]);
+      }
+    }
+    if ((snapshot.stage === "count-in" || snapshot.stage === "rhythm") && snapshot.countInStartedAtMs !== null) {
+      let cueDue = false;
+      while (gymnasticsCountInCueBeat < routine.countInBeats
+          && now >= snapshot.countInStartedAtMs + gymnasticsCountInCueBeat * interval) {
+        gymnasticsCountInCueBeat += 1;
+        cueDue = true;
+      }
+      if (snapshot.stage === "rhythm" && snapshot.rhythmStartedAtMs !== null) {
+        while (gymnasticsRhythmCueIndex < routine.beatCheckpoints.length
+            && now >= snapshot.rhythmStartedAtMs + routine.beatCheckpoints[gymnasticsRhythmCueIndex] * interval) {
+          gymnasticsRhythmCueIndex += 1;
+          cueDue = true;
+        }
+      }
+      if (cueDue) audioService?.playSfx?.("beat");
+    }
+  }
+
   function startGymnasticsPractice() {
     if (!gymnasticsService) return;
     const routine = getStudioRoutine();
@@ -3004,16 +3065,61 @@ export function createAcademyShell({
     gymnasticsCueRoutine = routine;
     gymnasticsRecorded = false;
     chapterGymnasticsCompleted = false;
-    gymnasticsRhythmStartAt = null;
+    gymnasticsCountInCueBeat = 0;
     gymnasticsRhythmCueIndex = 0;
-    gymnasticsStatusMessage = "Your count-in is beginning.";
-    gymnasticsCountInStartAt = gymnasticsNow();
-    gymnasticsCountInCueBeat = 1;
-    gymnasticsSession.start(gymnasticsCountInStartAt);
+    gymnasticsPoseCue = null;
+    gymnasticsFeedback = null;
+    gymnasticsStatusMessage = "Watch the Star Coach!";
+    const startHadFocus = documentRef.activeElement === panel.gymnasticsStart;
+    gymnasticsSession.start(gymnasticsNow());
     audioService?.playSfx?.("open");
-    audioService?.playSfx?.("beat");
     renderGymnastics();
     startGymnasticsClock();
+    // The pose buttons sit under the stage: bring them into view, and the keyboard with them.
+    if (startHadFocus) panel.gymnasticsMovePad.querySelector?.("button")?.focus?.({ preventScroll: true });
+    panel.gymnasticsMoves.scrollIntoView?.({ block: "nearest", behavior: shell.dataset.reducedMotion === "true" ? "auto" : "smooth" });
+  }
+
+  /** Copies one pose, from a pose button or an arrow key. */
+  function chooseGymnasticsMove(moveId) {
+    if (!gymnasticsSession) return;
+    const result = gymnasticsSession.chooseMove(moveId, gymnasticsNow());
+    const moves = result.snapshot.moves;
+    if (!result.accepted) {
+      if (result.reason === "watch-first") {
+        showGymnasticsFeedback("Watch the coach first. Your turn comes after the last pose.");
+      }
+      return;
+    }
+    flashMoveButton(moveId, result.correct ? "copied" : "slip");
+    if (result.reason === "move-copied") {
+      audioService?.playSfx?.("pose-" + moveId);
+      showGymnasticsFeedback(MOVE_TITLES[moveId] + "! " + moves.enteredCount + " of " + moves.roundLength + " copied. Next pose?");
+      return;
+    }
+    audioService?.playSfx?.(result.reason === "round-copied" ? "correct" : "wobble");
+    renderGymnastics();
+  }
+
+  function flashMoveButton(moveId, kind) {
+    const button = panel.gymnasticsMovePad.querySelector?.('[data-move-id="' + moveId + '"]');
+    if (!button) return;
+    button.dataset.flash = "";
+    void button.offsetWidth;
+    button.dataset.flash = kind;
+  }
+
+  /** Arrow keys copy poses while the coach's chain is on screen, and nowhere else. */
+  function handleGymnasticsKeydown(event) {
+    if (event.defaultPrevented || event.repeat || event.isComposing || event.altKey || event.ctrlKey || event.metaKey) return;
+    const move = findGymnasticsMoveByKey(event.key);
+    if (!move || !gymnasticsSession || panel.gymnasticsPanel.hidden || panel.gymnasticsMoves.hidden) return;
+    if ((store.getState()?.ui?.activeOverlayId ?? null) !== null) return;
+    const target = event.target;
+    if (target?.closest?.("input, textarea, select, [contenteditable], [role='textbox'], [role='slider']")) return;
+    if (gymnasticsSession.getSnapshot().stage !== "moves") return;
+    event.preventDefault();
+    chooseGymnasticsMove(move.id);
   }
 
   function handleGymnasticsAction(event) {
@@ -3034,76 +3140,23 @@ export function createAcademyShell({
         renderGymnastics();
       } else if (action === "start") {
         startGymnasticsPractice();
-      } else if (action === "finish-trace" && gymnasticsSession) {
-        const rhythmStartAt = gymnasticsNow();
-        gymnasticsSession.finishTrace(rhythmStartAt);
-        gymnasticsRhythmStartAt = rhythmStartAt;
-        gymnasticsRhythmCueIndex = 0;
-        if (gymnasticsCueRoutine?.beatCheckpoints?.[0] === 0) {
-          audioService?.playSfx?.("beat");
-          gymnasticsRhythmCueIndex = 1;
-        }
-        gymnasticsStatusMessage = "Now listen for the soft beat ticks and tap each star.";
+      } else if (action === "choose-move" && gymnasticsSession) {
+        chooseGymnasticsMove(control.dataset.moveId);
+      } else if (action === "skip-moves" && gymnasticsSession) {
+        gymnasticsSession.skipMoves(gymnasticsNow());
         renderGymnastics();
-        startGymnasticsClock();
       } else if (action === "tap-beat" && gymnasticsSession) {
         const result = gymnasticsSession.tapBeat(gymnasticsNow());
         if (result.accepted) audioService?.playSfx?.("correct");
-        gymnasticsStatusMessage = result.accepted ? "Beat caught! Keep going." : "That one was a little early or late. The next star is waiting.";
-        renderGymnastics(gymnasticsStatusMessage);
+        showGymnasticsFeedback(result.accepted ? "Beat caught! Keep going."
+          : result.reason === "not-in-rhythm-stage" ? "Almost time! The first star comes after the count-in."
+            : "That one was a little early or late. The next star is waiting.");
       }
     } catch (error) {
       gymnasticsStatusMessage = error?.message || "That routine action could not be completed.";
       renderGymnastics(gymnasticsStatusMessage);
     }
     return true;
-  }
-
-  function getGymnasticsPoint(event) {
-    const rect = panel.gymnasticsCanvas.getBoundingClientRect();
-    if (!rect || rect.width <= 0 || rect.height <= 0
-        || event.clientX < rect.left || event.clientX >= rect.right
-        || event.clientY < rect.top || event.clientY >= rect.bottom) return null;
-    return {
-      x: Math.max(0, Math.min(1, (event.clientX - rect.left) / rect.width)),
-      y: Math.max(0, Math.min(1, (event.clientY - rect.top) / rect.height))
-    };
-  }
-
-  function handleGymnasticsPointerDown(event) {
-    if (!gymnasticsSession || gymnasticsSession.getSnapshot().stage !== "tracing"
-        || event.button !== 0 || gymnasticsPointerActive) return;
-    const point = getGymnasticsPoint(event);
-    if (!point) return;
-    event.preventDefault();
-    gymnasticsPointerActive = true;
-    panel.gymnasticsCanvas.setPointerCapture?.(event.pointerId);
-    try {
-      gymnasticsSession.recordTracePoint(point);
-      drawGymnasticsCanvas();
-    } catch (error) {
-      gymnasticsPointerActive = false;
-      renderGymnastics(error?.message || "The trace could not start.");
-    }
-  }
-
-  function handleGymnasticsPointerMove(event) {
-    if (!gymnasticsPointerActive || !gymnasticsSession) return;
-    const point = getGymnasticsPoint(event);
-    if (!point) return;
-    event.preventDefault();
-    try {
-      gymnasticsSession.recordTracePoint(point);
-      drawGymnasticsCanvas();
-    } catch (error) {
-      gymnasticsStatusMessage = error?.message || "The trace could not continue.";
-    }
-  }
-
-  function handleGymnasticsPointerEnd() {
-    if (!gymnasticsPointerActive) return;
-    gymnasticsPointerActive = false;
-    renderGymnastics("Trace paused. Continue tracing or finish whenever you are ready.");
   }
 
   function handleColoringAction(event) {
@@ -3326,10 +3379,7 @@ export function createAcademyShell({
     else if (gymnasticsSession && gymnasticsSession.getSnapshot().stage !== "completed") {
       stopGymnasticsClock();
       gymnasticsSession = null;
-      gymnasticsPointerActive = false;
       gymnasticsCueRoutine = null;
-      gymnasticsCountInStartAt = null;
-      gymnasticsRhythmStartAt = null;
     }
     syncRhythmMusic();
     const wardrobeMode = dockId === "wardrobe";
@@ -3572,16 +3622,14 @@ export function createAcademyShell({
     }
   }
 
+  buildMovePad();
   root.addEventListener("click", handleClick);
   root.addEventListener("input", handleInput);
   // The document hears keys pressed while focus is on the page rather than in the game, and
   // before the window's hub shortcuts, which skip a key the chapter has already used.
   const chapterKeyTarget = typeof documentRef.addEventListener === "function" ? documentRef : root;
   chapterKeyTarget.addEventListener("keydown", handleChapterKeydown);
-  panel.gymnasticsCanvas.addEventListener("pointerdown", handleGymnasticsPointerDown);
-  panel.gymnasticsCanvas.addEventListener("pointermove", handleGymnasticsPointerMove);
-  panel.gymnasticsCanvas.addEventListener("pointerup", handleGymnasticsPointerEnd);
-  panel.gymnasticsCanvas.addEventListener("pointercancel", handleGymnasticsPointerEnd);
+  chapterKeyTarget.addEventListener("keydown", handleGymnasticsKeydown);
   panel.coloringCanvas.addEventListener("pointerdown", handleColoringPointerDown);
   panel.coloringCanvas.addEventListener("pointermove", handleColoringPointerMove);
   panel.coloringCanvas.addEventListener("pointerup", handleColoringPointerEnd);
@@ -3619,10 +3667,7 @@ export function createAcademyShell({
       root.removeEventListener("click", handleClick);
       root.removeEventListener("input", handleInput);
       chapterKeyTarget.removeEventListener("keydown", handleChapterKeydown);
-      panel.gymnasticsCanvas.removeEventListener("pointerdown", handleGymnasticsPointerDown);
-      panel.gymnasticsCanvas.removeEventListener("pointermove", handleGymnasticsPointerMove);
-      panel.gymnasticsCanvas.removeEventListener("pointerup", handleGymnasticsPointerEnd);
-      panel.gymnasticsCanvas.removeEventListener("pointercancel", handleGymnasticsPointerEnd);
+      chapterKeyTarget.removeEventListener("keydown", handleGymnasticsKeydown);
       panel.coloringCanvas.removeEventListener("pointerdown", handleColoringPointerDown);
       panel.coloringCanvas.removeEventListener("pointermove", handleColoringPointerMove);
       panel.coloringCanvas.removeEventListener("pointerup", handleColoringPointerEnd);

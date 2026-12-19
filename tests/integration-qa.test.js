@@ -301,12 +301,17 @@ test("learning hints, mastery evidence, pet care, and gymnastics scoring work to
   const routine = integration.gymnasticsRoutineCatalog.get("routine.starlight-ribbon");
   const routineSession = integration.gymnasticsService.createSession(routine.id);
   let routineSnapshot = routineSession.start(0);
-  const countInFinishedAt = routineSnapshot.beatIntervalMs * routine.countInBeats;
-  routineSnapshot = routineSession.update(countInFinishedAt);
-  assert.equal(routineSnapshot.stage, "tracing");
-  for (const point of routine.tracePath) routineSession.recordTracePoint(point);
-  routineSnapshot = routineSession.finishTrace(countInFinishedAt);
-  assert.equal(routineSnapshot.stage, "rhythm");
+  let routineNow = 0;
+  assert.equal(routineSnapshot.stage, "moves");
+  while (routineSnapshot.stage === "moves") {
+    routineNow += 20;
+    routineSnapshot = routineSession.update(routineNow);
+    if (routineSnapshot.stage === "moves" && routineSnapshot.moves.phase === "copy") {
+      for (const move of routineSnapshot.moves.sequence) routineSession.chooseMove(move, routineNow);
+    }
+  }
+  assert.equal(routineSnapshot.stage, "count-in");
+  const countInFinishedAt = routineSnapshot.countInStartedAtMs + routine.countInBeats * routineSnapshot.beatIntervalMs;
   for (const beat of routine.beatCheckpoints) {
     const receipt = routineSession.tapBeat(countInFinishedAt + beat * routineSnapshot.beatIntervalMs);
     assert.equal(receipt.accepted, true, "Every authored beat checkpoint should accept a perfectly timed tap.");
@@ -320,7 +325,7 @@ test("learning hints, mastery evidence, pet care, and gymnastics scoring work to
   assert.equal(recorded.recorded, true);
   assert.equal(recorded.progress.completedRuns, 1);
   assert.equal(integration.gymnasticsService.recordCompletion(routineSession).reason, "already-recorded");
-  assert.ok(recorded.result.traceAccuracyScore > 0);
+  assert.equal(recorded.result.movesScore, 100);
 
   integration.store.destroy();
 });

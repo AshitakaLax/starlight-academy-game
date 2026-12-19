@@ -1,32 +1,34 @@
-# Gymnastics gameplay — STEP-19
+# Gymnastics gameplay — STEP-19, STEP-57
 
-The Gymnastics Studio has four routines and a deterministic, data-driven routine engine:
+The Gymnastics Studio has four routines and a deterministic, data-driven routine engine. Each routine opens with **Mirror Moves**, a pose memory game, and then dances on the beat. Mirror Moves replaced the original ribbon tracing at STEP-57.
 
-| Routine | Opens | Tempo | Character |
-| --- | --- | --- | --- |
-| Starlight Ribbon Waltz | From the start | 96 bpm | A looping ribbon and a steady beat |
-| Apollo's Lyre Arcs | After Chapter 2 | 88 bpm | One long arc, with rests between some beats |
-| Balance Beam Zigzag | After Chapter 4 | 100 bpm | Sharp corners and a steady beat |
-| Poseidon's Tidal Spiral | After Chapter 8 | 80 bpm | An inward spiral; the beat rises and rests |
+| Routine | Opens | Tempo | The coach's chain | First round |
+| --- | --- | --- | --- | --- |
+| Starlight Ribbon Waltz | From the start | 96 bpm | star, tuck, arabesque, leap | 2 poses |
+| Apollo's Lyre Arcs | After Chapter 2 | 88 bpm | arabesque, leap, star, arabesque, tuck | 3 poses |
+| Balance Beam Zigzag | After Chapter 4 | 100 bpm | leap, arabesque, leap, tuck, star, arabesque | 3 poses |
+| Poseidon's Tidal Spiral | After Chapter 8 | 80 bpm | tuck, star, arabesque, tuck, leap, star, arabesque | 4 poses |
+
+The four poses are `GYMNASTICS_MOVES`: star jump (↑), arabesque (←), split leap (→) and tuck jump (↓). A routine's `moves` lists 3 to 8 of them, and `firstRound` says how many the first round copies; each round after it adds one, up to the whole chain.
 
 A routine may set `unlockChapterId`; `isRoutineUnlocked(routine, hasCompleted)` checks it against completed chapters. The studio's routine picker names the chapter for a locked routine and shows the best stars for an unlocked one. It is disabled while a routine is under way. Inside a chapter, the gymnastics activity uses the routine its `metadata.routineId` names, and the picker is hidden.
 
 ## Routine flow
 
 1. **Preview:** the player can review the routine before starting.
-2. **Count-in:** a four-beat count-in uses the routine's configured tempo.
-3. **Tracing:** the player drags a mouse along the normalized ribbon path. A visible Continue control also allows tracing to be skipped.
-4. **Rhythm:** the player taps each configured beat checkpoint. A generous timing window accepts early or late taps; missed checkpoints are marked without ending the routine.
-5. **Completion:** separate tracing and rhythm scores are recorded, combined with centralized weights, then translated into zero to three stars.
+2. **Mirror Moves:** after a two-beat lead, the Star Coach shows the round's chain, one pose on each beat. Then it is the player's turn, with no clock: they copy the chain with the pose buttons or the arrow keys. A copied chain cheers, and the next round adds a pose. A slip shows the same chain once more; a second slip moves on to the next round. A pose chosen while the coach is still showing is ignored, not counted. "Skip to the beat" leaves Mirror Moves at any time.
+3. **Count-in:** a four-beat count-in uses the routine's configured tempo.
+4. **Rhythm:** the player taps each configured beat checkpoint, and the coach and gymnast dance the routine's poses on every beat caught. A generous timing window accepts early or late taps; missed checkpoints are marked without ending the routine.
+5. **Completion:** separate Mirror Moves and rhythm scores are recorded, combined with centralized weights, then translated into zero to three stars.
 
 ## Rules and persistence
 
-- Routine tempo, trace tolerance, target-sampling spacing, timing window, score weights, star thresholds, and history limits are centrally configured.
+- Routine tempo, the Mirror Moves lead and pause, the share of credit after a second look, the timing window, score weights, star thresholds and history limits are centrally configured.
 - Engine timing is timestamp-based, not frame-rate-based.
-- Trace coverage and rhythm precision are measured independently. A missed beat never changes the trace score.
-- Every completed session is recorded once. Personal bests are maintained independently for tracing, rhythm, combined score, and stars; the most recent ten runs are retained.
+- The Mirror Moves score is the share of poses copied: a round copied first time earns every pose; after a second look, the poses copied before the slip and half of the rest (`movesRetryShare`); a round moved on from or skipped, the poses copied before the first slip. Rhythm precision is measured separately, and a missed beat never changes the Mirror Moves score.
+- Every completed session is recorded once. Personal bests are maintained independently for Mirror Moves, rhythm, combined score, and stars; the most recent ten runs are retained. A save from the tracing days keeps its runs: its `traceAccuracyScore` is read as the Mirror Moves score.
 - Progress is part of the ordinary game save and is restored through the existing save-default merge process.
-- A soft synthesized tick marks each count-in beat and routine checkpoint when audio is enabled. Rhythm taps work with mouse, touch, Enter, or Space when focused. Sound remains optional and unavailable audio never blocks completion.
+- Each pose chimes its own note when the coach shows it and when the player copies it, and a soft synthesized tick marks each count-in beat and routine checkpoint when audio is enabled. Rhythm taps work with mouse, touch, Enter, or Space when focused. Sound remains optional and unavailable audio never blocks completion.
 - No score, number of stars, or missed cue blocks a player from continuing to the next chapter.
 
 ## Starlight Tumble arcade — STEP-56
@@ -48,12 +50,12 @@ A side arcade in the studio, separate from the routines and from chapter progres
 
 ## Module responsibilities
 
-- `gymnasticsCatalog.js` validates routine definitions, owns the routine data, and decides which routines are unlocked.
-- `gymnasticsEngine.js` owns preview/count-in/trace/rhythm/completion transitions and deterministic scoring.
+- `gymnasticsCatalog.js` holds the four poses, validates routine definitions, owns the routine data, and decides which routines are unlocked.
+- `gymnasticsEngine.js` owns the preview, Mirror Moves, count-in, rhythm and completion transitions and deterministic scoring.
 - `gymnasticsState.js` normalizes save-backed records.
 - `gymnasticsActions.js` validates completion actions and updates high-water personal bests.
 - `createGymnasticsService.js` creates sessions and records each completed session once.
-- `tests/gymnastics.test.js` covers catalog rules, timing boundaries, misses, score aggregation, action validation, and save restoration.
+- `tests/gymnastics.test.js` covers catalog rules, the Mirror Moves rounds, slips and skips, timing boundaries, misses, score aggregation, action validation, save restoration (tracing-era saves included) and the studio drawing.
 - `tumbleArcadeCatalog.js` holds the arcade's tuning, patterns, arenas, medals and cheers.
 - `tumbleArcadeEngine.js` builds a course from an arena and a seed and runs the fixed-step simulation, with its events and snapshot.
 - `tumbleArcadeState.js` reads saved arcade progress defensively; `tumbleArcadeActions.js` validates and records a finished run.

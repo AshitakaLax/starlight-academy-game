@@ -1,14 +1,28 @@
-function freezePoint(point) {
-  return Object.freeze({ x: point.x, y: point.y });
+/**
+ * The four poses the Star Coach demonstrates in Mirror Moves. Each has its own arrow key and
+ * its own chime, so a pose is never told apart by color alone.
+ */
+export const GYMNASTICS_MOVES = Object.freeze([
+  Object.freeze({ id: "star", title: "Star jump", key: "ArrowUp", arrow: "↑", cue: "Jump with your arms and legs out wide." }),
+  Object.freeze({ id: "arabesque", title: "Arabesque", key: "ArrowLeft", arrow: "←", cue: "Balance on one foot and stretch the other leg back." }),
+  Object.freeze({ id: "leap", title: "Split leap", key: "ArrowRight", arrow: "→", cue: "Leap with one leg forward and one leg back." }),
+  Object.freeze({ id: "tuck", title: "Tuck jump", key: "ArrowDown", arrow: "↓", cue: "Jump and hug your knees." })
+]);
+
+const MOVE_IDS = new Set(GYMNASTICS_MOVES.map((move) => move.id));
+
+/** The move a key chooses, or null. */
+export function findGymnasticsMoveByKey(key) {
+  return GYMNASTICS_MOVES.find((move) => move.key === key) ?? null;
 }
 
-/** Validated, data-driven definition for one trace-and-rhythm routine. */
+/** Validated, data-driven definition for one routine: a Mirror Moves chain, then a beat to tap. */
 export function createGymnasticsRoutine(definition = {}) {
   if (!definition || typeof definition !== "object" || Array.isArray(definition)) {
     throw new TypeError("A gymnastics routine must be an object.");
   }
   const {
-    id, title, description, bpm = 96, countInBeats = 4, tracePath, beatCheckpoints, unlockChapterId = null
+    id, title, description, bpm = 96, countInBeats = 4, moves, firstRound = 3, beatCheckpoints, unlockChapterId = null
   } = definition;
   if (typeof id !== "string" || !/^routine\.[a-z0-9-]+$/.test(id)) {
     throw new TypeError("A gymnastics routine ID must use the routine namespace.");
@@ -25,10 +39,11 @@ export function createGymnasticsRoutine(definition = {}) {
   if (!Number.isInteger(countInBeats) || countInBeats < 2 || countInBeats > 8) {
     throw new RangeError("A routine count-in must contain 2 to 8 beats.");
   }
-  if (!Array.isArray(tracePath) || tracePath.length < 2 || tracePath.length > 64
-      || !tracePath.every((point) => point && Number.isFinite(point.x) && Number.isFinite(point.y)
-        && point.x >= 0 && point.x <= 1 && point.y >= 0 && point.y <= 1)) {
-    throw new TypeError("A routine tracePath must contain 2 to 64 normalized points.");
+  if (!Array.isArray(moves) || moves.length < 3 || moves.length > 8 || !moves.every((move) => MOVE_IDS.has(move))) {
+    throw new TypeError("A routine's moves must list 3 to 8 known poses.");
+  }
+  if (!Number.isInteger(firstRound) || firstRound < 2 || firstRound > moves.length) {
+    throw new RangeError("A routine's first round must copy at least 2 moves and no more than the whole chain.");
   }
   if (!Array.isArray(beatCheckpoints) || beatCheckpoints.length < 2 || beatCheckpoints.length > 32
       || !beatCheckpoints.every((beat, index) => Number.isInteger(beat) && beat >= 0
@@ -44,7 +59,8 @@ export function createGymnasticsRoutine(definition = {}) {
     description: description.trim(),
     bpm,
     countInBeats,
-    tracePath: Object.freeze(tracePath.map(freezePoint)),
+    moves: Object.freeze([...moves]),
+    firstRound,
     beatCheckpoints: Object.freeze([...beatCheckpoints]),
     unlockChapterId
   });
@@ -81,58 +97,44 @@ export const defaultGymnasticsRoutines = Object.freeze([
   createGymnasticsRoutine({
     id: "routine.starlight-ribbon",
     title: "Starlight Ribbon Waltz",
-    description: "Follow the glowing ribbon, then tap each star as the music reaches its beat. Every try is practice, and every routine reaches its finish.",
+    description: "Watch the Star Coach, copy each pose, then tap each star as the music reaches its beat. Every try is practice, and every routine reaches its finish.",
     bpm: 96,
     countInBeats: 4,
-    tracePath: [
-      { x: 0.12, y: 0.58 }, { x: 0.22, y: 0.32 }, { x: 0.38, y: 0.2 },
-      { x: 0.55, y: 0.25 }, { x: 0.74, y: 0.42 }, { x: 0.84, y: 0.62 },
-      { x: 0.72, y: 0.78 }, { x: 0.52, y: 0.72 }, { x: 0.34, y: 0.82 },
-      { x: 0.16, y: 0.68 }
-    ],
+    moves: ["star", "tuck", "arabesque", "leap"],
+    firstRound: 2,
     beatCheckpoints: [0, 1, 2, 3, 4, 5, 6, 7]
   }),
   createGymnasticsRoutine({
     id: "routine.lyre-arcs",
     title: "Apollo's Lyre Arcs",
-    description: "Sweep one long, gentle arc like the curve of Apollo's lyre. Then tap the stars, and listen for the little rests between some beats.",
+    description: "Graceful arabesques and leaps, curved like Apollo's lyre. Copy the coach, then tap the stars, and listen for the little rests between some beats.",
     bpm: 88,
     countInBeats: 4,
     unlockChapterId: "chapter-02",
-    tracePath: [
-      { x: 0.2, y: 0.18 }, { x: 0.17, y: 0.42 }, { x: 0.24, y: 0.66 },
-      { x: 0.38, y: 0.81 }, { x: 0.5, y: 0.85 }, { x: 0.62, y: 0.81 },
-      { x: 0.76, y: 0.66 }, { x: 0.83, y: 0.42 }, { x: 0.8, y: 0.18 }
-    ],
+    moves: ["arabesque", "leap", "star", "arabesque", "tuck"],
+    firstRound: 3,
     beatCheckpoints: [0, 2, 3, 4, 6, 7, 8, 10]
   }),
   createGymnasticsRoutine({
     id: "routine.beam-zigzag",
     title: "Balance Beam Zigzag",
-    description: "Step along a path of sharp corners, like leaps across the balance beam. Then tap a bright, steady beat.",
+    description: "Quick leaps and balances, like crossing the balance beam. Copy a six-move chain, then tap a bright, steady beat.",
     bpm: 100,
     countInBeats: 4,
     unlockChapterId: "chapter-04",
-    tracePath: [
-      { x: 0.1, y: 0.72 }, { x: 0.24, y: 0.28 }, { x: 0.38, y: 0.72 },
-      { x: 0.52, y: 0.28 }, { x: 0.66, y: 0.72 }, { x: 0.8, y: 0.28 },
-      { x: 0.9, y: 0.5 }
-    ],
+    moves: ["leap", "arabesque", "leap", "tuck", "star", "arabesque"],
+    firstRound: 3,
     beatCheckpoints: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
   }),
   createGymnasticsRoutine({
     id: "routine.tidal-spiral",
     title: "Poseidon's Tidal Spiral",
-    description: "Swirl inward like a gentle whirlpool, slowing as you reach the center. Then tap the stars as the waves rise and rest.",
+    description: "Tuck, stretch and leap like a wave rolling in. Copy the coach's seven-move chain, then tap the stars as the waves rise and rest.",
     bpm: 80,
     countInBeats: 4,
     unlockChapterId: "chapter-08",
-    tracePath: [
-      { x: 0.5, y: 0.1 }, { x: 0.7, y: 0.2 }, { x: 0.8, y: 0.39 }, { x: 0.78, y: 0.6 },
-      { x: 0.66, y: 0.75 }, { x: 0.5, y: 0.78 }, { x: 0.36, y: 0.71 }, { x: 0.3, y: 0.57 },
-      { x: 0.32, y: 0.44 }, { x: 0.4, y: 0.35 }, { x: 0.5, y: 0.34 }, { x: 0.57, y: 0.39 },
-      { x: 0.6, y: 0.47 }, { x: 0.58, y: 0.53 }
-    ],
+    moves: ["tuck", "star", "arabesque", "tuck", "leap", "star", "arabesque"],
+    firstRound: 4,
     beatCheckpoints: [0, 2, 4, 5, 6, 8, 10, 11, 12]
   })
 ]);

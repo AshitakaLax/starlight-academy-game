@@ -8,14 +8,22 @@ function normalizeStars(value) {
   return Number.isInteger(value) && value >= 0 && value <= 3 ? value : 0;
 }
 
+/**
+ * The first half's score. Routines used to open with ribbon tracing; a save from then keeps
+ * its tracing score in `traceAccuracyScore`, which now stands for the first half.
+ */
+function readMovesScore(record) {
+  return normalizeScore(record.movesScore ?? record.traceAccuracyScore);
+}
+
 function normalizeRun(run) {
   if (!run || typeof run !== "object") return null;
-  const traceAccuracyScore = normalizeScore(run.traceAccuracyScore);
+  const movesScore = readMovesScore(run);
   const rhythmTimingScore = normalizeScore(run.rhythmTimingScore);
   const combinedScore = normalizeScore(run.combinedScore);
-  if (traceAccuracyScore === null || rhythmTimingScore === null || combinedScore === null) return null;
+  if (movesScore === null || rhythmTimingScore === null || combinedScore === null) return null;
   return Object.freeze({
-    traceAccuracyScore,
+    movesScore,
     rhythmTimingScore,
     combinedScore,
     starRating: normalizeStars(run.starRating)
@@ -44,7 +52,7 @@ export function selectGymnasticsProgress(state, routineCatalog) {
     routines[routine.id] = Object.freeze({
       completedRuns: Number.isSafeInteger(raw.completedRuns) && raw.completedRuns >= 0 ? raw.completedRuns : 0,
       personalBest: Object.freeze({
-        traceAccuracyScore: normalizeScore(personalBestRaw.traceAccuracyScore) ?? 0,
+        movesScore: readMovesScore(personalBestRaw) ?? 0,
         rhythmTimingScore: normalizeScore(personalBestRaw.rhythmTimingScore) ?? 0,
         combinedScore: normalizeScore(personalBestRaw.combinedScore) ?? 0,
         starRating: normalizeStars(personalBestRaw.starRating)
