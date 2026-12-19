@@ -266,6 +266,36 @@ function drawChain(ctx, frame, moves, moveArrows) {
   }
 }
 
+/** How many beats ahead of its beat a star's timing ring appears. */
+const BEAT_RING_LEAD_BEATS = 2;
+
+/**
+ * The timing cue on the next beat star: a ring that closes in on the star and meets it on the
+ * beat, so the player can see the beat coming instead of reacting to its tick. With reduced
+ * motion the ring stays the same size and fills in around the star like a clock hand. A soft
+ * glow marks the moment itself.
+ */
+function drawBeatRing(ctx, frame, x, y, size, untilMs, beatMs) {
+  const lead = beatMs * BEAT_RING_LEAD_BEATS;
+  if (untilMs > lead || untilMs < -beatMs * 0.3) return;
+  const progress = clamp01(1 - untilMs / lead);
+  ctx.save();
+  if (untilMs <= beatMs * 0.15) {
+    ctx.fillStyle = "rgba(255, 214, 102, .45)";
+    ctx.beginPath();
+    ctx.arc(x, y, size * 1.6, 0, TAU);
+    ctx.fill();
+  }
+  ctx.strokeStyle = "rgba(142, 95, 182, " + (0.35 + 0.6 * progress).toFixed(2) + ")";
+  ctx.lineWidth = Math.max(2, size * 0.18);
+  ctx.lineCap = "round";
+  ctx.beginPath();
+  if (frame.still) ctx.arc(x, y, size * 1.35, -Math.PI / 2, -Math.PI / 2 + TAU * progress);
+  else ctx.arc(x, y, size * (1.05 + 1.4 * (1 - progress)), 0, TAU);
+  ctx.stroke();
+  ctx.restore();
+}
+
 function drawBeatStars(ctx, frame, snapshot) {
   const { width, scale, now, still } = frame;
   const count = snapshot.checkpoints.length;
@@ -289,11 +319,14 @@ function drawBeatStars(ctx, frame, snapshot) {
       starPath(ctx, x, y, size * 0.6, size * 0.27);
       ctx.stroke();
     } else {
-      const grow = next && !still ? 1 + 0.12 * Math.sin(now / 110) : 1;
+      // The next star's ring keeps time; a pulse of its own would beat against it.
       ctx.strokeStyle = next ? "#8e6db1" : "rgba(142, 109, 177, .5)";
       ctx.lineWidth = next ? 2.2 : 1.2;
-      starPath(ctx, x, y, size * grow, size * 0.45 * grow);
+      starPath(ctx, x, y, size, size * 0.45);
       ctx.stroke();
+      if (next && snapshot.nextBeatAtMs !== null && snapshot.nextBeatAtMs !== undefined) {
+        drawBeatRing(ctx, frame, x, y, size, snapshot.nextBeatAtMs - now, snapshot.beatIntervalMs);
+      }
     }
   });
 }

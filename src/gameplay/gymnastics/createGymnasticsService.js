@@ -27,10 +27,11 @@ export function createGymnasticsService({ store, routineCatalog } = {}) {
     });
   }
 
-  function createSession(routineId) {
+  /** A new practice of a routine; `tempoScale` below 1 plays it gentler, as `practiceTempoScale` does. */
+  function createSession(routineId, { tempoScale = 1 } = {}) {
     const routine = routineCatalog.get(routineId);
     if (!routine) throw new RangeError("Unknown gymnastics routine: " + routineId);
-    const session = createGymnasticsEngine({ routine, config: gameConfig.gymnastics });
+    const session = createGymnasticsEngine({ routine, config: gameConfig.gymnastics, tempoScale });
     sessions.add(session);
     return session;
   }

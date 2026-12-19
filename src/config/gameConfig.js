@@ -42,13 +42,16 @@ export const gameConfig = Object.freeze({
   }),
   // Mirror Moves waits movesLeadBeats before the coach's first pose and movesPauseBeats after each
   // round or slip; a round copied after the coach shows it again earns movesRetryShare of the moves left.
+  // Gentle tempo plays a whole routine at practiceTempoScale of its tempo, and scores the same.
+  // Finishing earns one star; two and three need both halves at starMinimums.
   gymnastics: Object.freeze({
     movesLeadBeats: 2,
     movesPauseBeats: 2,
     movesRetryShare: 0.5,
+    practiceTempoScale: 0.75,
     timingWindowMs: 260,
     scoreWeights: Object.freeze({ moves: 0.5, rhythm: 0.5 }),
-    starThresholds: Object.freeze([50, 70, 90]),
+    starMinimums: Object.freeze({ twoStars: 60, threeStars: 85 }),
     completedHistoryLimit: 10
   }),
   chapterRuntime: Object.freeze({ completedHistoryLimit: 10, starThresholds: Object.freeze([50, 70, 90]) }),

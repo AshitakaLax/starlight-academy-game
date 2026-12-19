@@ -11,6 +11,7 @@ import { createGymnasticsEngine } from "../src/gameplay/gymnastics/gymnasticsEng
 import { createInitialGymnasticsState, selectGymnasticsProgress } from "../src/gameplay/gymnastics/gymnasticsState.js";
 import { createGymnasticsActionDefinitions } from "../src/gameplay/gymnastics/gymnasticsActions.js";
 import { createGymnasticsService } from "../src/gameplay/gymnastics/createGymnasticsService.js";
+import { combineGymnasticsScores, rateGymnasticsRoutine } from "../src/gameplay/gymnastics/gymnasticsScoring.js";
 import { describeStudioPoses, drawGymnasticsStudio } from "../src/rendering/scenes/drawGymnasticsStudio.js";
 import { createGymnastPoseIconMarkup } from "../src/rendering/scenes/gymnastFigure.js";
 
@@ -238,23 +239,77 @@ test("the Mirror Moves score counts first-try poses, and half the rest after a s
   assert.equal(snapshot.countInStartedAtMs <= at, true);
 });
 
-test("a demonstration missed while away is shown again, as the same attempt, before any pose is copied", () => {
+test("after a pause the coach shows the round again, as the same attempt, before any pose is copied", () => {
   const engine = createGymnasticsEngine({ routine, config: gameConfig.gymnastics });
   engine.start(0);
   // Away for the lead and the whole demonstration: the routine reaches the player's turn unseen.
   const back = leadMs + routine.firstRound * beatIntervalMs + 5000;
   assert.equal(engine.update(back).moves.phase, "copy");
-  const replay = engine.replayDemonstration(back);
+  const replay = engine.resumeAfterPause(back);
   assert.equal(replay.accepted, true);
+  assert.equal(replay.reason, "replaying");
   assert.equal(replay.snapshot.moves.phase, "show");
   assert.equal(replay.snapshot.moves.phaseStartedAtMs, back);
   assert.equal(replay.snapshot.moves.attempt, 1);
   assert.equal(engine.update(back + beatIntervalMs / 2).moves.shownIndex, 0);
   const at = untilCopy(engine, back + beatIntervalMs);
   assert.equal(engine.chooseMove(routine.moves[0], at).reason, "move-copied");
-  assert.equal(engine.replayDemonstration(at + 10).accepted, false, "a pose already copied is never undone");
-  engine.skipMoves(at + 20);
-  assert.equal(engine.replayDemonstration(at + 30).reason, "nothing-to-replay");
+  assert.equal(engine.resumeAfterPause(at + 10).accepted, false, "a pose already copied is never undone");
+});
+
+test("after a pause the count-in starts over, and on the beat a count-in leads back to the next star", () => {
+  const engine = createGymnasticsEngine({ routine });
+  engine.start(0);
+  const counting = engine.skipMoves(1);
+  const resumedCountIn = engine.resumeAfterPause(counting.countInStartedAtMs + beatIntervalMs * 2);
+  assert.equal(resumedCountIn.reason, "counting-in");
+  assert.equal(resumedCountIn.snapshot.countInStartedAtMs, counting.countInStartedAtMs + beatIntervalMs * 2);
+  assert.equal(resumedCountIn.snapshot.countInBeat, routine.countInBeats);
+
+  const rhythmStart = untilRhythm(engine, resumedCountIn.snapshot.countInStartedAtMs);
+  assert.equal(engine.tapBeat(rhythmStart + routine.beatCheckpoints[0] * beatIntervalMs).accepted, true);
+  const away = rhythmStart + routine.beatCheckpoints[1] * beatIntervalMs - 100;
+  const resumed = engine.resumeAfterPause(away);
+  assert.equal(resumed.reason, "counting-in");
+  assert.equal(resumed.snapshot.stage, "count-in");
+  assert.equal(resumed.snapshot.checkpoints[0].status, "hit", "a star already caught stays caught");
+  assert.equal(resumed.snapshot.nextCheckpointId, resumed.snapshot.checkpoints[1].id);
+  const secondStarAt = away + countInDurationMs;
+  assert.equal(resumed.snapshot.nextBeatAtMs, secondStarAt, "the next star lands where the count-in ends");
+  const back = untilRhythm(engine, away);
+  assert.equal(back + routine.beatCheckpoints[1] * beatIntervalMs, secondStarAt);
+  assert.equal(engine.tapBeat(secondStarAt).accepted, true);
+  assert.equal(engine.getSnapshot().checkpoints[1].offsetMs, 0);
+  const finished = engine.update(back + routine.beatCheckpoints.at(-1) * beatIntervalMs + gameConfig.gymnastics.timingWindowMs + 1);
+  assert.equal(finished.completed, true);
+  assert.equal(engine.resumeAfterPause(back + routine.beatCheckpoints.at(-1) * beatIntervalMs + 1000).reason, "nothing-to-resume");
+});
+
+test("the next beat's time is known from the count-in on, so the studio can show it coming", () => {
+  const engine = createGymnasticsEngine({ routine });
+  engine.start(0);
+  assert.equal(engine.getSnapshot().nextBeatAtMs, null, "no beat is due during Mirror Moves");
+  const counting = engine.skipMoves(10);
+  const firstStarAt = counting.countInStartedAtMs + countInDurationMs + routine.beatCheckpoints[0] * beatIntervalMs;
+  assert.equal(counting.nextBeatAtMs, firstStarAt);
+  const rhythmStart = untilRhythm(engine, 10);
+  engine.tapBeat(rhythmStart + routine.beatCheckpoints[0] * beatIntervalMs);
+  assert.equal(engine.getSnapshot().nextBeatAtMs, rhythmStart + routine.beatCheckpoints[1] * beatIntervalMs);
+});
+
+test("gentle tempo slows the whole routine and scores it the same", () => {
+  const scale = gameConfig.gymnastics.practiceTempoScale;
+  const engine = createGymnasticsEngine({ routine, tempoScale: scale });
+  engine.start(0);
+  const snapshot = engine.getSnapshot();
+  assert.equal(snapshot.tempoScale, scale);
+  assert.equal(snapshot.beatIntervalMs, 60000 / (routine.bpm * scale));
+  assert.ok(snapshot.beatIntervalMs > beatIntervalMs);
+  assert.throws(() => createGymnasticsEngine({ routine, tempoScale: 0.2 }), /tempo scale/);
+  assert.throws(() => createGymnasticsEngine({ routine, tempoScale: 1.5 }), /tempo scale/);
+  const { service } = makeHarness();
+  assert.equal(service.createSession(routine.id, { tempoScale: scale }).getSnapshot().tempoScale, scale);
+  assert.equal(service.createSession(routine.id).getSnapshot().tempoScale, 1);
 });
 
 test("skipping Mirror Moves keeps the poses copied so far and starts the count-in", () => {
@@ -336,14 +391,29 @@ test("missing every beat still completes the routine and preserves the Mirror Mo
   assert.equal(result.checkpoints.every((checkpoint) => checkpoint.status === "missed"), true);
 });
 
-test("missing every cue and skipping Mirror Moves still reaches a zero-star completion", () => {
+test("missing every cue and skipping Mirror Moves still finishes with one star", () => {
   const engine = createGymnasticsEngine({ routine });
   const result = completeWithNoBeats(engine, 0, false);
   assert.equal(result.completed, true);
   assert.equal(result.movesScore, 0);
   assert.equal(result.rhythmTimingScore, 0);
   assert.equal(result.combinedScore, 0);
-  assert.equal(result.starRating, 0);
+  assert.equal(result.starRating, 1);
+});
+
+test("two and three stars need both halves at the minimums, so a high half never hides a low one", () => {
+  const { twoStars, threeStars } = gameConfig.gymnastics.starMinimums;
+  assert.equal(rateGymnasticsRoutine(100, twoStars - 1), 1);
+  assert.equal(rateGymnasticsRoutine(twoStars, twoStars), 2);
+  assert.equal(rateGymnasticsRoutine(100, threeStars - 1), 2);
+  assert.equal(rateGymnasticsRoutine(threeStars, 100), 3);
+  assert.equal(combineGymnasticsScores(100, 40), 70, "the combined score is still the weighted average");
+  const { store, service } = makeHarness();
+  const session = service.createSession(routine.id);
+  completeWithNoBeats(session, 0, true);
+  service.recordCompletion(session);
+  const saved = selectGymnasticsProgress(store.getState(), routineCatalog).routines[routine.id];
+  assert.equal(saved.lastRun.starRating, 1, "every pose copied with no beats caught is one star");
 });
 
 test("routine timestamps must be finite, non-negative, and monotonic", () => {
@@ -357,10 +427,14 @@ test("routine timestamps must be finite, non-negative, and monotonic", () => {
 
 test("gymnastics configuration keeps weighted scores, pacing and star thresholds centralized", () => {
   assert.equal(gameConfig.gymnastics.scoreWeights.moves + gameConfig.gymnastics.scoreWeights.rhythm, 1);
-  assert.deepEqual(gameConfig.gymnastics.starThresholds, [50, 70, 90]);
+  assert.deepEqual({ ...gameConfig.gymnastics.starMinimums }, { twoStars: 60, threeStars: 85 });
+  assert.ok(gameConfig.gymnastics.practiceTempoScale >= 0.5 && gameConfig.gymnastics.practiceTempoScale < 1);
   assert.ok(gameConfig.gymnastics.timingWindowMs >= 200);
   assert.ok(gameConfig.gymnastics.movesRetryShare > 0 && gameConfig.gymnastics.movesRetryShare < 1);
   assert.throws(() => createGymnasticsEngine({ routine, config: { ...gameConfig.gymnastics, movesLeadBeats: 0 } }), /configuration/);
+  assert.throws(() => createGymnasticsEngine({
+    routine, config: { ...gameConfig.gymnastics, starMinimums: { twoStars: 90, threeStars: 80 } }
+  }), /configuration/);
 });
 
 test("service records completed runs once and keeps independent personal bests", () => {
@@ -483,6 +557,18 @@ test("saved progress ignores malformed runs and unknown routine identifiers", ()
   assert.equal(progress.personalBest.starRating, 0);
   assert.equal(progress.lastRun, null);
   assert.equal(progress.recentRuns.length, 1);
+  assert.equal(progress.recentRuns[0].starRating, 1, "a finished run saved with no stars reads as one");
+});
+
+test("a routine finished with no stars before every finish earned one now shows one", () => {
+  const zero = { movesScore: 20, rhythmTimingScore: 10, combinedScore: 15, starRating: 0 };
+  const progress = selectGymnasticsProgress({
+    gymnastics: { routines: { [routine.id]: { completedRuns: 1, personalBest: zero, lastRun: zero, recentRuns: [zero] } } }
+  }, routineCatalog).routines[routine.id];
+  assert.equal(progress.personalBest.starRating, 1);
+  assert.equal(progress.lastRun.starRating, 1);
+  const unplayed = selectGymnasticsProgress({ gymnastics: { routines: {} } }, routineCatalog).routines[routine.id];
+  assert.equal(unplayed.personalBest.starRating, 0, "a routine never finished has no stars");
 });
 
 /** A 2D context that accepts every drawing call, for checking that a scene draws without errors. */

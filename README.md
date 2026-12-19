@@ -39,7 +39,9 @@ Each chapter unlocks after the one before it, and its two quests unlock with it.
   flutter and wag; they chomp a treat, wiggle under the brush and flip for the ribbon, and tapping one says hi.
 - **Gymnastics studio.** Mirror Moves: the Star Coach shows a chain of poses on the beat, and you copy it with
   the pose buttons or the arrow keys. Each round adds a pose, and a slip earns one more look. Then the two of you
-  dance it to the music as you tap along to the beat. There are four routines: the Starlight Ribbon Waltz from the
+  dance it to the music as you tap along to the beat, with a ring closing on each star as its beat comes. Finishing
+  earns a star; two and three need both halves to go well. Gentle tempo plays a routine at three-quarter speed, and
+  leaving the page pauses it. There are four routines: the Starlight Ribbon Waltz from the
   start, then Apollo's Lyre Arcs, the Balance Beam Zigzag and Poseidon's Tidal Spiral after Chapters 2, 4 and 8.
 - **Starlight Tumble.** A side arcade in the Gymnastics Studio. Your gymnast runs across the floor: press
   to jump, hold to flip and let go to land. Clean flips over cushions, springboards and hoops build a combo up to ×5;
@@ -120,6 +122,7 @@ tests but still awaits desktop-browser or learner verification.
 - [~] STEP-55 — Hands-on games: firefly hop, fraction ribbon, treasure balance and sorting baskets replace the answer buttons of nine activities, and every question gains a cheering companion, a star trail, first-try streaks, sparkles and a gentle wobble on a miss; keys 1–4 no longer leave a question; automated tests, a browser play-through of all ten chapters and Chromium browser QA pass; learner playtesting pending
 - [~] STEP-56 — Starlight Tumble: a gymnastics side arcade in the Gymnastics Studio. Press to jump, hold to flip, let go to land; combos over cushions, springboards and hoops; ribbon arches to run under; three arenas that open in turn, with medals and saved best scores; its own galop and effects; automated tests, scripted bot runs and Chromium browser QA pass; learner playtesting pending
 - [~] STEP-57 — Mirror Moves: a copy-the-coach pose game replaces ribbon tracing in every gymnastics routine. The Star Coach shows a growing chain of four poses on the beat, the player copies it with pose buttons or the arrow keys, a slip earns one more look, and the gymnasts then dance the poses on every beat caught; tracing-era saves keep their scores; automated tests and Chromium browser QA pass; learner playtesting pending
+- [~] STEP-58 — Studio timing and tempo: a ring closes on each beat star over the two beats before it (a sweeping arc with reduced motion); Gentle tempo plays the coach and the beat at 75% speed; stars follow the plan (one for finishing, two and three when both halves reach 60 and 85); leaving the page pauses the routine, and coming back shows the coach's round again or counts the beat back in; automated tests and Chromium browser QA pass; learner playtesting pending
 
 ## Source layout
 

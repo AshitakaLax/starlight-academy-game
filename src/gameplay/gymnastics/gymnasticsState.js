@@ -8,6 +8,11 @@ function normalizeStars(value) {
   return Number.isInteger(value) && value >= 0 && value <= 3 ? value : 0;
 }
 
+/** A finished routine always earns a star now; one saved with none before that rule reads as one. */
+function normalizeFinishedStars(value) {
+  return Math.max(1, normalizeStars(value));
+}
+
 /**
  * The first half's score. Routines used to open with ribbon tracing; a save from then keeps
  * its tracing score in `traceAccuracyScore`, which now stands for the first half.
@@ -26,7 +31,7 @@ function normalizeRun(run) {
     movesScore,
     rhythmTimingScore,
     combinedScore,
-    starRating: normalizeStars(run.starRating)
+    starRating: normalizeFinishedStars(run.starRating)
   });
 }
 
@@ -49,13 +54,14 @@ export function selectGymnasticsProgress(state, routineCatalog) {
     const history = Array.isArray(raw.recentRuns)
       ? raw.recentRuns.map(normalizeRun).filter(Boolean).slice(-gameConfig.gymnastics.completedHistoryLimit)
       : [];
+    const completedRuns = Number.isSafeInteger(raw.completedRuns) && raw.completedRuns >= 0 ? raw.completedRuns : 0;
     routines[routine.id] = Object.freeze({
-      completedRuns: Number.isSafeInteger(raw.completedRuns) && raw.completedRuns >= 0 ? raw.completedRuns : 0,
+      completedRuns,
       personalBest: Object.freeze({
         movesScore: readMovesScore(personalBestRaw) ?? 0,
         rhythmTimingScore: normalizeScore(personalBestRaw.rhythmTimingScore) ?? 0,
         combinedScore: normalizeScore(personalBestRaw.combinedScore) ?? 0,
-        starRating: normalizeStars(personalBestRaw.starRating)
+        starRating: completedRuns > 0 ? normalizeFinishedStars(personalBestRaw.starRating) : normalizeStars(personalBestRaw.starRating)
       }),
       lastRun,
       recentRuns: Object.freeze(history)

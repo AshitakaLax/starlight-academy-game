@@ -1,5 +1,6 @@
 import { gameConfig } from "../../config/gameConfig.js";
 import { GYMNASTICS_MOVES } from "./gymnasticsCatalog.js";
+import { combineGymnasticsScores, rateGymnasticsRoutine } from "./gymnasticsScoring.js";
 
 const MOVE_IDS = new Set(GYMNASTICS_MOVES.map((move) => move.id));
 
@@ -9,30 +10,29 @@ function assertTimestamp(nowMs, previous = null) {
   return nowMs;
 }
 
-function deriveCombinedScore(movesScore, rhythmTimingScore, config) {
-  const weights = config.scoreWeights;
-  return Math.round(movesScore * weights.moves + rhythmTimingScore * weights.rhythm);
-}
-
-function deriveStarRating(score, thresholds) {
-  return thresholds.reduce((stars, threshold) => stars + (score >= threshold ? 1 : 0), 0);
-}
-
 function isBeatCount(value) {
   return Number.isInteger(value) && value >= 1 && value <= 8;
 }
 
+function isScore(value) {
+  return Number.isInteger(value) && value >= 1 && value <= 100;
+}
+
+function isTempoScale(value) {
+  return Number.isFinite(value) && value >= 0.5 && value <= 1;
+}
+
 function validateConfig(config) {
   if (!config || !isBeatCount(config.movesLeadBeats) || !isBeatCount(config.movesPauseBeats)
+      || !isTempoScale(config.practiceTempoScale)
       || !Number.isFinite(config.movesRetryShare) || config.movesRetryShare < 0 || config.movesRetryShare > 1
       || !Number.isFinite(config.timingWindowMs) || config.timingWindowMs < 50 || config.timingWindowMs > 1000
       || !config.scoreWeights || !Number.isFinite(config.scoreWeights.moves)
       || !Number.isFinite(config.scoreWeights.rhythm) || config.scoreWeights.moves < 0
       || config.scoreWeights.rhythm < 0
       || Math.abs(config.scoreWeights.moves + config.scoreWeights.rhythm - 1) > 0.000001
-      || !Array.isArray(config.starThresholds) || config.starThresholds.length !== 3
-      || !config.starThresholds.every((value, index) => Number.isInteger(value) && value >= 1 && value <= 100
-        && (index === 0 || value > config.starThresholds[index - 1]))) {
+      || !config.starMinimums || !isScore(config.starMinimums.twoStars) || !isScore(config.starMinimums.threeStars)
+      || config.starMinimums.twoStars >= config.starMinimums.threeStars) {
     throw new TypeError("Gymnastics scoring configuration is invalid.");
   }
 }
@@ -47,14 +47,17 @@ function validateConfig(config) {
  * Stages: preview, moves, count-in, rhythm, completed. Inside moves, the phase is watch
  * (before the first pose), show (the coach demonstrates), copy (the player's turn), then
  * cheer (a round copied), oops (a slip; the coach shows it again) or next (moving on).
+ *
+ * `tempoScale` slows the whole routine, for a gentler practice; scoring is the same at any tempo.
  */
-export function createGymnasticsEngine({ routine, config = gameConfig.gymnastics } = {}) {
+export function createGymnasticsEngine({ routine, config = gameConfig.gymnastics, tempoScale = 1 } = {}) {
   if (!routine || typeof routine.id !== "string" || !Array.isArray(routine.moves)
       || !Number.isInteger(routine.firstRound) || !Array.isArray(routine.beatCheckpoints)) {
     throw new TypeError("createGymnasticsEngine requires a validated routine.");
   }
   validateConfig(config);
-  const beatIntervalMs = 60000 / routine.bpm;
+  if (!isTempoScale(tempoScale)) throw new RangeError("A routine's tempo scale must be from 0.5 to 1.");
+  const beatIntervalMs = 60000 / (routine.bpm * tempoScale);
   const countInDurationMs = routine.countInBeats * beatIntervalMs;
   const leadMs = config.movesLeadBeats * beatIntervalMs;
   const pauseMs = config.movesPauseBeats * beatIntervalMs;
@@ -66,6 +69,8 @@ export function createGymnasticsEngine({ routine, config = gameConfig.gymnastics
   let lastTimestamp = null;
   let countInStartedAtMs = null;
   let rhythmStartedAtMs = null;
+  // How far into the beats the rhythm picks up after its count-in: the next star's time after a pause.
+  let rhythmResumeMs = 0;
   let movesScore = null;
   let rhythmTimingScore = null;
   let combinedScore = null;
@@ -84,6 +89,7 @@ export function createGymnasticsEngine({ routine, config = gameConfig.gymnastics
     lastTimestamp = null;
     countInStartedAtMs = null;
     rhythmStartedAtMs = null;
+    rhythmResumeMs = 0;
     movesScore = null;
     rhythmTimingScore = null;
     combinedScore = null;
@@ -155,7 +161,7 @@ export function createGymnasticsEngine({ routine, config = gameConfig.gymnastics
     if (stage === "moves") advanceMoves(now);
     if (stage === "count-in" && now - countInStartedAtMs >= countInDurationMs) {
       stage = "rhythm";
-      rhythmStartedAtMs = countInStartedAtMs + countInDurationMs;
+      rhythmStartedAtMs = countInStartedAtMs + countInDurationMs - rhythmResumeMs;
     }
     if (stage === "rhythm") {
       const elapsed = now - rhythmStartedAtMs;
@@ -172,8 +178,8 @@ export function createGymnasticsEngine({ routine, config = gameConfig.gymnastics
           const precision = 1 - Math.min(1, Math.abs(checkpoint.offsetMs) / config.timingWindowMs) * 0.35;
           return total + precision * 100;
         }, 0) / checkpoints.length);
-        combinedScore = deriveCombinedScore(movesScore ?? 0, rhythmTimingScore, config);
-        starRating = deriveStarRating(combinedScore, config.starThresholds);
+        combinedScore = combineGymnasticsScores(movesScore ?? 0, rhythmTimingScore, config);
+        starRating = rateGymnasticsRoutine(movesScore ?? 0, rhythmTimingScore, config);
         stage = "completed";
       }
     }
@@ -242,17 +248,31 @@ export function createGymnasticsEngine({ routine, config = gameConfig.gymnastics
   }
 
   /**
-   * Shows the round on screen again from `nowMs`, as the same attempt: for a demonstration the
-   * player missed, such as one that ran on while the page was hidden. Only before a pose of this
-   * attempt is copied, so it never undoes one.
+   * Picks the routine up again after a pause, such as a page that was hidden, with a fresh start
+   * at the part the player was in. Mirror Moves shows the round again, as the same attempt, if
+   * no pose of it has been copied yet. The count-in starts over. On the beat, a count-in leads
+   * back in and the next star lands where it ends; stars already caught or missed stay as they were.
    */
-  function replayDemonstration(nowMs) {
+  function resumeAfterPause(nowMs) {
     update(nowMs);
-    if (stage !== "moves" || (phase !== "show" && phase !== "copy") || entered > 0) {
-      return Object.freeze({ accepted: false, reason: "nothing-to-replay", snapshot: getSnapshot() });
+    const resumed = (reason) => Object.freeze({ accepted: true, reason, snapshot: getSnapshot() });
+    if (stage === "moves" && (phase === "show" || phase === "copy") && entered === 0) {
+      enterPhase("show", lastTimestamp);
+      return resumed("replaying");
     }
-    enterPhase("show", lastTimestamp);
-    return Object.freeze({ accepted: true, reason: "replaying", snapshot: getSnapshot() });
+    if (stage === "count-in") {
+      countInStartedAtMs = lastTimestamp;
+      return resumed("counting-in");
+    }
+    const next = stage === "rhythm" ? checkpoints.find((checkpoint) => checkpoint.status === "pending") : null;
+    if (next) {
+      stage = "count-in";
+      countInStartedAtMs = lastTimestamp;
+      rhythmStartedAtMs = null;
+      rhythmResumeMs = next.atMs;
+      return resumed("counting-in");
+    }
+    return Object.freeze({ accepted: false, reason: "nothing-to-resume", snapshot: getSnapshot() });
   }
 
   /** Leaves Mirror Moves early: moves copied so far keep their credit, and the count-in begins. */
@@ -326,11 +346,15 @@ export function createGymnasticsEngine({ routine, config = gameConfig.gymnastics
       ? Math.max(1, routine.countInBeats - Math.floor(elapsedCountIn / beatIntervalMs))
       : null;
     const nextCheckpoint = checkpoints.find((checkpoint) => checkpoint.status === "pending") ?? null;
+    const beatsStartAtMs = stage === "rhythm" ? rhythmStartedAtMs
+      : stage === "count-in" ? countInStartedAtMs + countInDurationMs - rhythmResumeMs : null;
     return Object.freeze({
       routineId: routine.id,
       stage,
       countInBeat,
       beatIntervalMs,
+      tempoScale,
+      nextBeatAtMs: nextCheckpoint && beatsStartAtMs !== null ? beatsStartAtMs + nextCheckpoint.atMs : null,
       countInStartedAtMs,
       rhythmStartedAtMs,
       moves: describeMoves(),
@@ -348,7 +372,7 @@ export function createGymnasticsEngine({ routine, config = gameConfig.gymnastics
     start,
     update,
     chooseMove,
-    replayDemonstration,
+    resumeAfterPause,
     skipMoves,
     tapBeat,
     reset,

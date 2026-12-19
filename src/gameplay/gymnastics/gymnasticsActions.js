@@ -1,15 +1,7 @@
 import { isPlainObject } from "../../core/state/stateUtils.js";
 import { gameConfig } from "../../config/gameConfig.js";
+import { combineGymnasticsScores, rateGymnasticsRoutine } from "./gymnasticsScoring.js";
 import { selectGymnasticsProgress } from "./gymnasticsState.js";
-
-function calculateCombinedScore(movesScore, rhythmTimingScore) {
-  const weights = gameConfig.gymnastics.scoreWeights;
-  return Math.round(movesScore * weights.moves + rhythmTimingScore * weights.rhythm);
-}
-
-function calculateStarRating(score) {
-  return gameConfig.gymnastics.starThresholds.reduce((stars, threshold) => stars + (score >= threshold ? 1 : 0), 0);
-}
 
 export function createGymnasticsActionDefinitions({ routineCatalog } = {}) {
   if (!routineCatalog || typeof routineCatalog.has !== "function" || typeof routineCatalog.list !== "function") {
@@ -28,8 +20,8 @@ export function createGymnasticsActionDefinitions({ routineCatalog } = {}) {
       reduce(state, payload) {
         const progress = selectGymnasticsProgress(state, routineCatalog);
         const current = progress.routines[payload.routineId];
-        const combinedScore = calculateCombinedScore(payload.movesScore, payload.rhythmTimingScore);
-        const starRating = calculateStarRating(combinedScore);
+        const combinedScore = combineGymnasticsScores(payload.movesScore, payload.rhythmTimingScore);
+        const starRating = rateGymnasticsRoutine(payload.movesScore, payload.rhythmTimingScore);
         const run = Object.freeze({
           movesScore: payload.movesScore,
           rhythmTimingScore: payload.rhythmTimingScore,

@@ -572,6 +572,7 @@ export interface GymnasticsRoutineResult {
   readonly movesScore: number | null;
   readonly rhythmTimingScore: number | null;
   readonly combinedScore: number | null;
+  /** 1 to 3 once finished: one for finishing, two and three when both halves reach the star minimums. */
   readonly starRating: number | null;
   readonly completed: boolean;
 }

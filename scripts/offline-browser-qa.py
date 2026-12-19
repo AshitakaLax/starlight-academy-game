@@ -421,11 +421,24 @@ def main() -> None:
         require(restored_page.locator(".chapter-star-trail").get_attribute("aria-label") == "0 of 3 stars lit",
                 "The Harmony Lens did not show its trail of stars.")
 
-        # Mirror Moves: the Star Coach shows a chain of poses on the beat. Copying a round with the
-        # pose buttons, and the next with the arrow keys, lights both; Skip to the beat moves on to
-        # the rhythm, and the finished routine saves its Mirror Moves score.
+        # Mirror Moves: the Star Coach shows a chain of poses on the beat. Gentle tempo slows the
+        # routine and stays chosen until it ends. Copying a round with the pose buttons, and the next
+        # with the arrow keys, lights both; Skip to the beat moves on to the rhythm, and the finished
+        # routine earns at least its one star for finishing and saves its Mirror Moves score.
         restored_page.locator('[data-dock-id="gymnastics"]').click(timeout=5_000)
+        full_tempo = restored_page.locator('[data-tempo="full"]')
+        gentle_tempo = restored_page.locator('[data-tempo="gentle"]')
+        require(full_tempo.get_attribute("aria-pressed") == "true"
+                and gentle_tempo.get_attribute("aria-pressed") == "false"
+                and "72 beats a minute" in gentle_tempo.inner_text(),
+                "The studio did not offer full tempo first, with a gentle tempo to choose.")
+        gentle_tempo.click(timeout=5_000)
+        require(gentle_tempo.get_attribute("aria-pressed") == "true"
+                and full_tempo.get_attribute("aria-pressed") == "false",
+                "Choosing gentle tempo did not mark it as chosen.")
         click_button(restored_page, "Begin practice")
+        require(full_tempo.is_disabled() and gentle_tempo.is_disabled(),
+                "The tempo could still change in the middle of a routine.")
         move_pad = restored_page.locator("[data-gymnastics-move-pad]")
         studio_status = restored_page.locator("[data-gymnastics-status]")
         require(move_pad.is_visible() and move_pad.locator("[data-move-id]").count() == 4,
@@ -464,12 +477,17 @@ def main() -> None:
         )
         moves_score = int(restored_page.locator("[data-gymnastics-moves-score]").inner_text().rstrip("%"))
         require(moves_score > 0, "Two copied rounds earned no Mirror Moves score.")
+        require(restored_page.locator("[data-gymnastics-stars]").get_attribute("aria-label") == "1 out of 3 stars",
+                "A finished routine with no beats caught did not earn its one star for finishing.")
+        require(not gentle_tempo.is_disabled() and gentle_tempo.get_attribute("aria-pressed") == "true",
+                "The tempo choice did not come back, still on gentle, when the routine ended.")
         restored_page.wait_for_timeout(1_000)
         studio_save = json.loads(restored_page.evaluate(
             "(key) => window.__academyQASaveValues.get(key)", STORAGE_KEY
         )).get("state", {}).get("gymnastics", {}).get("routines", {})
-        require(any(record.get("lastRun", {}).get("movesScore") == moves_score for record in studio_save.values()),
-                "The finished routine did not save its Mirror Moves score.")
+        require(any(record.get("lastRun", {}).get("movesScore") == moves_score
+                    and record.get("lastRun", {}).get("starRating") == 1 for record in studio_save.values()),
+                "The finished routine did not save its Mirror Moves score and its star.")
 
         # The Starlight Tumble arcade opens from the Gymnastics Studio, pauses and resumes, and a
         # finished run saves its score and opens the next arena.

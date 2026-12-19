@@ -1723,6 +1723,16 @@ button.pet-character-stage:focus-visible { outline: 3px solid #7d58a3; outline-o
 .gymnastics-routine-choice[data-routine-state="locked"] { border-style: dashed; color: #6f6080; background: #fcfaff; cursor: not-allowed; opacity: 1; }
 .gymnastics-routine-choice[data-routine-state="locked"] small { color: #7a6b87; }
 .gymnastics-routine-choice:disabled:not([data-routine-state="locked"]) { cursor: default; opacity: .7; }
+.gymnastics-tempo { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.gymnastics-tempo-choice { display: grid; gap: 2px; padding: 7px 12px; border: 1px solid #e6dcef; border-radius: 10px; color: #5f4a72; background: #fff; font: inherit; text-align: left; cursor: pointer; }
+.gymnastics-tempo-choice strong { font-size: .72rem; }
+.gymnastics-tempo-choice small { color: #8d7f98; font-size: .6rem; }
+.gymnastics-tempo-choice:hover:not(:disabled) { border-color: #c9b2dc; }
+.gymnastics-tempo-choice:focus-visible { outline: 3px solid #e4bf72; outline-offset: 2px; }
+.gymnastics-tempo-choice[aria-pressed="true"] { border: 2px solid #8b67ad; background: linear-gradient(135deg, #f8f1fd, #fdf5fa); }
+.gymnastics-tempo-choice[aria-pressed="true"] strong::before { content: "✓ "; color: #8b67ad; }
+.gymnastics-tempo-choice:disabled { cursor: default; opacity: .7; }
+.gymnastics-tempo span { flex-basis: 100%; color: #81748b; font-size: .64rem; line-height: 1.45; }
 
 /* Game layer around every chapter question: a star trail, a first-try streak and the companion's cheer. */
 .chapter-activity-body { position: relative; }
