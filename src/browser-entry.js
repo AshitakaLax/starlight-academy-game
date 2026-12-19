@@ -27,6 +27,10 @@ import { createGymnasticsRoutineCatalog, defaultGymnasticsRoutines } from "./gam
 import { createInitialGymnasticsState } from "./gameplay/gymnastics/gymnasticsState.js";
 import { createGymnasticsActionDefinitions } from "./gameplay/gymnastics/gymnasticsActions.js";
 import { createGymnasticsService } from "./gameplay/gymnastics/createGymnasticsService.js";
+import { createTumbleArenaCatalog, defaultTumbleArenas } from "./gameplay/gymnastics/tumbleArcadeCatalog.js";
+import { createInitialTumbleArcadeState } from "./gameplay/gymnastics/tumbleArcadeState.js";
+import { createTumbleArcadeActionDefinitions } from "./gameplay/gymnastics/tumbleArcadeActions.js";
+import { createTumbleArcadeService } from "./gameplay/gymnastics/createTumbleArcadeService.js";
 import { createSaveManager, getBrowserStorage } from "./core/save/createSaveManager.js";
 import { createSaveService } from "./core/save/createSaveService.js";
 import { createInputRouter } from "./core/input/createInputRouter.js";
@@ -72,12 +76,14 @@ async function launch() {
   const garmentTemplateRegistry = createGarmentTemplateRegistry(defaultGarmentTemplates);
   const petCatalog = createPetCatalog(defaultPetDefinitions);
   const gymnasticsRoutineCatalog = createGymnasticsRoutineCatalog(defaultGymnasticsRoutines);
+  const tumbleArenaCatalog = createTumbleArenaCatalog(defaultTumbleArenas);
   const shopCatalog = createShopCatalog(createWardrobeShopCatalog(wardrobeCatalog));
   const economyActionDefinitions = createEconomyActionDefinitions({ rewardRegistry, shopCatalog });
   const wardrobeActionDefinitions = createWardrobeActionDefinitions({ wardrobeCatalog, economyActionDefinitions });
   const coloringActionDefinitions = createColoringActionDefinitions({ templateRegistry: garmentTemplateRegistry });
   const petActionDefinitions = createPetActionDefinitions({ petCatalog });
   const gymnasticsActionDefinitions = createGymnasticsActionDefinitions({ routineCatalog: gymnasticsRoutineCatalog });
+  const tumbleArcadeActionDefinitions = createTumbleArcadeActionDefinitions({ arenaCatalog: tumbleArenaCatalog });
   const chapterRuntimeActionDefinitions = createChapterRuntimeActionDefinitions({ chapterCatalog });
   const initialGameState = {
     ...createInitialGameState(),
@@ -87,16 +93,18 @@ async function launch() {
     coloring: createInitialColoringState(garmentTemplateRegistry),
     petCollection: createInitialPetCollectionState(petCatalog),
     gymnastics: createInitialGymnasticsState(),
+    tumbleArcade: createInitialTumbleArcadeState(),
     chapterRuntime: createInitialChapterRuntimeState()
   };
   const store = createGameStore({
     initialState: initialGameState,
-    actions: { ...curriculumActionDefinitions, ...economyActionDefinitions, ...wardrobeActionDefinitions, ...coloringActionDefinitions, ...petActionDefinitions, ...gymnasticsActionDefinitions, ...chapterRuntimeActionDefinitions }
+    actions: { ...curriculumActionDefinitions, ...economyActionDefinitions, ...wardrobeActionDefinitions, ...coloringActionDefinitions, ...petActionDefinitions, ...gymnasticsActionDefinitions, ...tumbleArcadeActionDefinitions, ...chapterRuntimeActionDefinitions }
   });
   const wardrobeService = createWardrobeService({ store, wardrobeCatalog });
   const coloringService = createColoringService({ store, templateRegistry: garmentTemplateRegistry });
   const petCollectionService = createPetCollectionService({ store, petCatalog });
   const gymnasticsService = createGymnasticsService({ store, routineCatalog: gymnasticsRoutineCatalog });
+  const tumbleArcadeService = createTumbleArcadeService({ store, arenaCatalog: tumbleArenaCatalog });
   const economyService = createEconomyService({ store, rewardRegistry, shopCatalog });
   const chapterRuntimeService = createChapterRuntimeService({
     store, chapterCatalog, rewardRegistry, economyService, wardrobeService, petCollectionService
@@ -175,7 +183,7 @@ async function launch() {
   const academyShell = createAcademyShell({
     root, store, saveService, saveStatusElement: saveHealth, audioStatusElement: audioStatus,
     narrationService, narrationStatusElement: narrationStatus, narrationTextElement: narrationCaption,
-    activityRegistry, questionGeneratorRegistry, hintService, wardrobeService, coloringService, garmentTemplateRegistry, petCollectionService, petCatalog, gymnasticsService, chapterRuntimeService, audioService, rewardRegistry,
+    activityRegistry, questionGeneratorRegistry, hintService, wardrobeService, coloringService, garmentTemplateRegistry, petCollectionService, petCatalog, gymnasticsService, tumbleArcadeService, chapterRuntimeService, audioService, rewardRegistry,
     emblemSvg: academyEmblem, documentRef: document, windowRef: window
   });
   document.documentElement.dataset.appStatus = app.status;

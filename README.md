@@ -40,11 +40,17 @@ Each chapter unlocks after the one before it, and its two quests unlock with it.
 - **Gymnastics studio.** Trace a ribbon path, then tap along to the beat. There are four routines: the Starlight
   Ribbon Waltz from the start, then Apollo's Lyre Arcs, the Balance Beam Zigzag and Poseidon's Tidal Spiral after
   Chapters 2, 4 and 8.
+- **Starlight Tumble.** A side arcade in the Gymnastics Studio. Your gymnast runs across the floor: press
+  to jump, hold to flip and let go to land. Clean flips over cushions, springboards and hoops build a combo up to ×5;
+  stay on the floor under the ribbon arches. Every run reaches the finish ribbon; a bump costs the combo and a little speed.
+  Three arenas (Moonlit Floor, Cloud Springboards and Comet Vault Rally) open one after another and award bronze,
+  silver and gold medals. Best scores are saved. Space, Enter, the up arrow, a click or a tap all work.
 - **Wardrobe and coloring studio.** Star Gems from chapters and quests buy outfits, headwear, shoes and accessories.
   Chapters 1 and 10 award their own outfits. The coloring studio paints your own garment designs.
 - **Quest Board.** Every chapter and quest with its status, star rating and skills, plus a shelf of all 30 keepsakes.
-- **Music.** Five original fairy-tale pieces, one for each part of the academy: waltzes, a lullaby and a storybook
-  adventure for music box, harp, fairy flute and strings, all synthesized in the browser. The music steps back
+- **Music.** Six original fairy-tale pieces, one for each part of the academy: waltzes, a lullaby, a storybook
+  adventure and a quick galop for the arcade, for music box, harp, fairy flute and strings, all synthesized in the
+  browser. The music steps back
   while a gymnastics routine plays its beat.
 - **Comfort and access.** Larger text, reduced motion, separate music and effects volumes, and optional read-aloud
   narration. Every spoken instruction is also on screen. Keyboard shortcuts work alongside the mouse.
@@ -111,6 +117,7 @@ tests but still awaits desktop-browser or learner verification.
 - [~] STEP-53 — Chapter shortcuts with nothing focused: during a question, 1–4 and H answer and ask for a hint even after a click beside the game, where 1–4 used to switch the dock and leave the chapter; automated tests and Chromium browser QA pass; learner playtesting pending
 - [~] STEP-54 — Fairy-tale music: five original synthesized pieces replace the single held chord per scene, with matching chime effects; the music steps back during a gymnastics routine's beat; automated tests, offline renders and Chromium browser QA pass; listening review pending
 - [~] STEP-55 — Hands-on games: firefly hop, fraction ribbon, treasure balance and sorting baskets replace the answer buttons of nine activities, and every question gains a cheering companion, a star trail, first-try streaks, sparkles and a gentle wobble on a miss; keys 1–4 no longer leave a question; automated tests, a browser play-through of all ten chapters and Chromium browser QA pass; learner playtesting pending
+- [~] STEP-56 — Starlight Tumble: a gymnastics side arcade in the Gymnastics Studio. Press to jump, hold to flip, let go to land; combos over cushions, springboards and hoops; ribbon arches to run under; three arenas that open in turn, with medals and saved best scores; its own galop and effects; automated tests, scripted bot runs and Chromium browser QA pass; learner playtesting pending
 
 ## Source layout
 
@@ -125,7 +132,7 @@ src/
     save/                  Versioned persistence, import/export, migration and recovery
     input/                 Context-aware keyboard shortcuts and delegated mouse actions
   systems/                 Audio, narration, curriculum, hints, economy
-  gameplay/                Chapter runtime, hands-on activity games, gymnastics, pets, coloring
+  gameplay/                Chapter runtime, hands-on activity games, gymnastics and its arcade, pets, coloring
   chapters/                Data-driven chapter definitions and registry
   side-quests/             Data-driven optional quest definitions and registry
   rendering/               Canvas scenes, sprites, animation and effects
@@ -133,6 +140,7 @@ src/
     createAcademyShell.js  Responsive hub, chapter play, studios, settings dialog and save controls
     chapterMessages.js     Player-facing wording for feedback, unlocks, rewards and the next step
     activityGameView.js    The hands-on chapter games: firefly hop, fraction ribbon, treasure balance, baskets
+    tumbleArcadeView.js    The Starlight Tumble arcade: lobby, play, results and its controls
     uiPreferences.js       Accessible presentation preference selectors
     screens/               Semantic DOM screens and controls
     styles.css             CSS embedded in the final HTML
@@ -174,6 +182,7 @@ See src/core/state/README.md for the store API and usage details.
 
 - Keyboard shortcuts are registered by screen and overlay context; modal overlays suspend background shortcuts.
 - Hub keys 1–5 select the five dock destinations. In chapter learning and challenge activities, keys 1–4 select the first to fourth visible answer; H requests a hint. Math answers, and any answers that contain digits, are shown without numbers in front, so "2. 12" is never read as 2.12; science and language answers keep theirs. During a question, 1–4 and H work even when nothing has focus, as after a click beside the game; they never switch the dock there. These shortcuts are inactive during stories, gymnastics, text entry, or modal dialogs.
+- In a Starlight Tumble run, Space, Enter, the up arrow and W jump while held, and P pauses. Keys 1–5 do nothing during a run, so a stray key never leaves it. Leaving the page or opening Settings pauses the run.
 - Enter/Space activate focused native controls or advance dialogue when appropriate. Chapter answer choices are native buttons, so Tab and Enter work as well as the number shortcuts.
 - Escape closes the current overlay, or opens Settings when no overlay is active.
 - Text inputs, textareas, selects, contenteditable regions and textboxes retain normal keyboard behavior. Native buttons and links keep browser-managed activation, preventing duplicate actions.
