@@ -606,6 +606,7 @@ export function createAcademyShell({
   let gymnasticsCountInCueBeat = 0;
   let gymnasticsRhythmCueIndex = 0;
   let gymnasticsPoseCue = null;
+  let gymnasticsHidden = false;
   let gymnasticsFeedback = null;
   let gymnasticsStatusMessage = "Your routine is ready when you are.";
 
@@ -3109,6 +3110,25 @@ export function createAcademyShell({
     button.dataset.flash = kind;
   }
 
+  /**
+   * The routine's clock runs on while the page is hidden, so a demonstration the player could not
+   * see is shown again when they come back, before they are asked to copy it.
+   */
+  function handleGymnasticsVisibility() {
+    if (documentRef.visibilityState === "hidden") {
+      gymnasticsHidden = true;
+      return;
+    }
+    if (!gymnasticsHidden) return;
+    gymnasticsHidden = false;
+    if (!gymnasticsSession || panel.gymnasticsPanel.hidden) return;
+    const result = gymnasticsSession.replayDemonstration(gymnasticsNow());
+    if (!result.accepted) return;
+    gymnasticsPoseCue = null;
+    gymnasticsFeedback = null;
+    renderGymnastics();
+  }
+
   /** Arrow keys copy poses while the coach's chain is on screen, and nowhere else. */
   function handleGymnasticsKeydown(event) {
     if (event.defaultPrevented || event.repeat || event.isComposing || event.altKey || event.ctrlKey || event.metaKey) return;
@@ -3630,6 +3650,7 @@ export function createAcademyShell({
   const chapterKeyTarget = typeof documentRef.addEventListener === "function" ? documentRef : root;
   chapterKeyTarget.addEventListener("keydown", handleChapterKeydown);
   chapterKeyTarget.addEventListener("keydown", handleGymnasticsKeydown);
+  documentRef?.addEventListener?.("visibilitychange", handleGymnasticsVisibility);
   panel.coloringCanvas.addEventListener("pointerdown", handleColoringPointerDown);
   panel.coloringCanvas.addEventListener("pointermove", handleColoringPointerMove);
   panel.coloringCanvas.addEventListener("pointerup", handleColoringPointerEnd);
@@ -3668,6 +3689,7 @@ export function createAcademyShell({
       root.removeEventListener("input", handleInput);
       chapterKeyTarget.removeEventListener("keydown", handleChapterKeydown);
       chapterKeyTarget.removeEventListener("keydown", handleGymnasticsKeydown);
+      documentRef?.removeEventListener?.("visibilitychange", handleGymnasticsVisibility);
       panel.coloringCanvas.removeEventListener("pointerdown", handleColoringPointerDown);
       panel.coloringCanvas.removeEventListener("pointermove", handleColoringPointerMove);
       panel.coloringCanvas.removeEventListener("pointerup", handleColoringPointerEnd);

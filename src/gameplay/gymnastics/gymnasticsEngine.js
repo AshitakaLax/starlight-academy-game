@@ -241,6 +241,20 @@ export function createGymnasticsEngine({ routine, config = gameConfig.gymnastics
     return Object.freeze({ accepted: true, correct, reason, snapshot: getSnapshot() });
   }
 
+  /**
+   * Shows the round on screen again from `nowMs`, as the same attempt: for a demonstration the
+   * player missed, such as one that ran on while the page was hidden. Only before a pose of this
+   * attempt is copied, so it never undoes one.
+   */
+  function replayDemonstration(nowMs) {
+    update(nowMs);
+    if (stage !== "moves" || (phase !== "show" && phase !== "copy") || entered > 0) {
+      return Object.freeze({ accepted: false, reason: "nothing-to-replay", snapshot: getSnapshot() });
+    }
+    enterPhase("show", lastTimestamp);
+    return Object.freeze({ accepted: true, reason: "replaying", snapshot: getSnapshot() });
+  }
+
   /** Leaves Mirror Moves early: moves copied so far keep their credit, and the count-in begins. */
   function skipMoves(nowMs) {
     update(nowMs);
@@ -334,6 +348,7 @@ export function createGymnasticsEngine({ routine, config = gameConfig.gymnastics
     start,
     update,
     chooseMove,
+    replayDemonstration,
     skipMoves,
     tapBeat,
     reset,

@@ -238,6 +238,25 @@ test("the Mirror Moves score counts first-try poses, and half the rest after a s
   assert.equal(snapshot.countInStartedAtMs <= at, true);
 });
 
+test("a demonstration missed while away is shown again, as the same attempt, before any pose is copied", () => {
+  const engine = createGymnasticsEngine({ routine, config: gameConfig.gymnastics });
+  engine.start(0);
+  // Away for the lead and the whole demonstration: the routine reaches the player's turn unseen.
+  const back = leadMs + routine.firstRound * beatIntervalMs + 5000;
+  assert.equal(engine.update(back).moves.phase, "copy");
+  const replay = engine.replayDemonstration(back);
+  assert.equal(replay.accepted, true);
+  assert.equal(replay.snapshot.moves.phase, "show");
+  assert.equal(replay.snapshot.moves.phaseStartedAtMs, back);
+  assert.equal(replay.snapshot.moves.attempt, 1);
+  assert.equal(engine.update(back + beatIntervalMs / 2).moves.shownIndex, 0);
+  const at = untilCopy(engine, back + beatIntervalMs);
+  assert.equal(engine.chooseMove(routine.moves[0], at).reason, "move-copied");
+  assert.equal(engine.replayDemonstration(at + 10).accepted, false, "a pose already copied is never undone");
+  engine.skipMoves(at + 20);
+  assert.equal(engine.replayDemonstration(at + 30).reason, "nothing-to-replay");
+});
+
 test("skipping Mirror Moves keeps the poses copied so far and starts the count-in", () => {
   const engine = createGymnasticsEngine({ routine });
   engine.start(0);
