@@ -25,6 +25,8 @@ import {
   advanceStreak, describeCompanionCheer, describeStarTrail
 } from "../gameplay/activity-games/activityCheer.js";
 import { renderActivityGame } from "./activityGameView.js";
+import { createTumbleArcadeView } from "./tumbleArcadeView.js";
+import { describeTumblePalette } from "../rendering/scenes/drawTumbleArena.js";
 
 const DESTINATIONS = Object.freeze({
   chapters: Object.freeze({
@@ -38,7 +40,7 @@ const DESTINATIONS = Object.freeze({
   gymnastics: Object.freeze({
     kicker: "MOVEMENT & MUSIC",
     title: "Find your rhythm. Make it shine.",
-    description: "Trace graceful movement paths, then tap along to the music. Every routine celebrates your progress.",
+    description: "Trace graceful movement paths and tap along to the music, or flip across the floor in the Starlight Tumble arcade.",
     heroTitle: "Move to the beat of your own magic.",
     heroDescription: "The gymnastics studio pairs visual movement paths with musical beats. Practice, keep going, and celebrate your progress.",
     button: "Return to the chapter path"
@@ -168,6 +170,12 @@ const MARKUP = String.raw`<div class="academy-shell" data-text-scale="normal" da
             <p>Preview a routine, trace the glowing ribbon, and tap along with the stars. You can take your time, skip a trace, and finish every routine.</p></div>
           <span class="gymnastics-heading-symbol" aria-hidden="true">✧</span>
         </div>
+        <article class="tumble-teaser" data-tumble-teaser hidden>
+          <span class="tumble-teaser-art" aria-hidden="true"><span>🤸</span><span>✦</span></span>
+          <div class="tumble-teaser-copy"><p class="academy-overline">GYMNASTICS ARCADE</p><h3>Starlight Tumble</h3>
+            <p>Run across the floor, flip over star cushions and bounce off springboards. Stick your landings for bronze, silver and gold medals.</p></div>
+          <button class="wardrobe-primary-action" type="button" data-tumble-action="open">Play Starlight Tumble</button>
+        </article>
         <div class="gymnastics-routine-picker" data-gymnastics-routine-picker role="group" aria-label="Choose a routine"></div>
         <article class="gymnastics-routine-card">
           <div class="gymnastics-routine-copy">
@@ -204,6 +212,14 @@ const MARKUP = String.raw`<div class="academy-shell" data-text-scale="normal" da
             <p>Lovely work! Every routine reaches its finish, and you can always practice again.</p>
           </section>
         </section>
+      </section>
+      <section class="tumble-panel" data-tumble-panel hidden aria-labelledby="tumble-panel-title">
+        <div class="tumble-panel-heading">
+          <button class="wardrobe-secondary-action" type="button" data-tumble-action="back">← Back to the studio</button>
+          <div><p class="academy-overline">GYMNASTICS ARCADE</p><h2 id="tumble-panel-title">Starlight Tumble</h2>
+            <p>Run, jump and flip across the floor. Every run reaches the finish ribbon, and every score is yours to beat.</p></div>
+        </div>
+        <div class="tumble-body" data-tumble-body></div>
       </section>
       <section class="pet-collection-panel" data-pet-collection-panel hidden aria-labelledby="pet-collection-title">
         <div class="wardrobe-panel-heading"><div><p class="academy-overline">MAGICAL COMPANIONS</p><h2 id="pet-collection-title">Your Pet Collection</h2><p>Every companion keeps its own appearance and friendship progress. Choose who joins you today.</p></div><span class="wardrobe-heading-star" aria-hidden="true">♡</span></div>
@@ -378,7 +394,7 @@ export function createAcademyShell({
   root, store, saveService, saveStatusElement = null, audioStatusElement = null, narrationService = null,
   narrationStatusElement = null, narrationTextElement = null, wardrobeService = null,
   coloringService = null, garmentTemplateRegistry = null, petCollectionService = null, petCatalog = null,
-  gymnasticsService = null, chapterRuntimeService = null, activityRegistry = null,
+  gymnasticsService = null, tumbleArcadeService = null, chapterRuntimeService = null, activityRegistry = null,
   questionGeneratorRegistry = null, hintService = null, audioService = null, rewardRegistry = null, emblemSvg = "",
   documentRef = globalThis.document, windowRef = globalThis.window
 } = {}) {
@@ -475,6 +491,8 @@ export function createAcademyShell({
     gymnasticsTraceScore: requireElement(root, "[data-gymnastics-trace-score]"),
     gymnasticsRhythmScore: requireElement(root, "[data-gymnastics-rhythm-score]"),
     gymnasticsCombinedScore: requireElement(root, "[data-gymnastics-combined-score]"),
+    tumbleTeaser: requireElement(root, "[data-tumble-teaser]"),
+    tumblePanel: requireElement(root, "[data-tumble-panel]"),
     wardrobePanel: requireElement(root, "[data-wardrobe-panel]"),
     petCollectionPanel: requireElement(root, "[data-pet-collection-panel]"),
     petCollectionGrid: requireElement(root, "[data-pet-collection-grid]"),
@@ -535,6 +553,18 @@ export function createAcademyShell({
   let lastOverlayId = store.getState()?.ui?.activeOverlayId ?? null;
   let disposed = false;
   let coloringOpen = false;
+  let tumbleOpen = false;
+  const tumbleView = tumbleArcadeService ? createTumbleArcadeView({
+    root: panel.tumblePanel,
+    documentRef,
+    windowRef,
+    service: tumbleArcadeService,
+    audioService,
+    getCompanion: getTumbleCompanion,
+    getPalette: getTumblePalette,
+    isReducedMotion: () => shell.dataset.reducedMotion === "true",
+    onExit: closeTumbleArcade
+  }) : null;
   let selectedStamp = null;
   let activePointerId = null;
   let coloringStatusMessage = "Your design saves automatically as you paint.";
@@ -612,6 +642,40 @@ export function createAcademyShell({
     narrationVoiceSelect.value = settings.voiceURI;
   }
 
+
+  /** The active pet cheers from the arcade's side of the floor; Professor Hoot stands in otherwise. */
+  function getTumbleCompanion() {
+    const pet = petCollectionService?.getSnapshot?.().activePet ?? null;
+    if (pet?.unlocked !== true) return null;
+    return {
+      name: pet.title,
+      species: pet.id.slice("pet.".length),
+      markup: (reaction) => createPetCharacterPresentation(pet, reaction, getCompanionAccessories()).markup
+    };
+  }
+
+  /** The gymnast wears the outfit's color, and twirls a ribbon in the accessory's. */
+  function getTumblePalette() {
+    const equipped = wardrobeService?.getPreview?.().equipped ?? [];
+    return describeTumblePalette({
+      outfitTheme: equipped.find((entry) => entry?.slot === "outfit")?.item?.theme ?? null,
+      ribbonTheme: equipped.find((entry) => entry?.slot === "accessory")?.item?.theme ?? null
+    });
+  }
+
+  function openTumbleArcade() {
+    if (!tumbleView) return;
+    tumbleOpen = true;
+    render();
+    tumbleView.focus();
+  }
+
+  function closeTumbleArcade() {
+    tumbleOpen = false;
+    audioService?.playScene?.("gymnastics");
+    render();
+    root.querySelector('[data-tumble-action="open"]')?.focus?.();
+  }
 
   function getCompanionAccessories() {
     const equipped = wardrobeService?.getPreview?.().equipped ?? [];
@@ -3245,10 +3309,19 @@ export function createAcademyShell({
     panel.petCollectionPanel.hidden = !petsMode;
     if (petsMode) renderPetCollection();
     const gymnasticsMode = dockId === "gymnastics";
+    if (!gymnasticsMode) tumbleOpen = false;
+    const tumbleMode = gymnasticsMode && tumbleOpen && tumbleView !== null;
     const chapterGymnasticsActive = chaptersMode
       && activeChapterSession?.getSnapshot?.().currentActivity?.type === "gymnastics";
-    const gymnasticsVisible = gymnasticsMode || chapterGymnasticsActive;
+    const gymnasticsVisible = (gymnasticsMode && !tumbleMode) || chapterGymnasticsActive;
     panel.gymnasticsPanel.hidden = !gymnasticsVisible;
+    panel.tumbleTeaser.hidden = tumbleView === null || chapterGymnasticsActive;
+    panel.tumblePanel.hidden = !tumbleMode;
+    tumbleView?.setVisible(tumbleMode);
+    if (tumbleMode) {
+      audioService?.playScene?.("arcade");
+      if ((state?.ui?.activeOverlayId ?? null) !== null) tumbleView.pause("overlay");
+    }
     if (gymnasticsVisible) renderGymnastics();
     else if (gymnasticsSession && gymnasticsSession.getSnapshot().stage !== "completed") {
       stopGymnasticsClock();
@@ -3331,6 +3404,11 @@ export function createAcademyShell({
   }
 
   function handleClick(event) {
+    const tumbleOpener = event.target?.closest?.('[data-tumble-action="open"]');
+    if (tumbleOpener && root.contains(tumbleOpener)) {
+      openTumbleArcade();
+      return;
+    }
     if (handleChapterAction(event)) return;
     if (handleGymnasticsAction(event)) return;
     if (handleColoringAction(event)) return;
@@ -3535,6 +3613,7 @@ export function createAcademyShell({
       if (rhythmMusicDucked) audioService?.setMusicDuck?.("gymnastics-rhythm", 1);
       stopGymnasticsClock();
       coloringService?.dispose?.();
+      tumbleView?.dispose();
       unsubscribe();
       unsubscribeVoices();
       root.removeEventListener("click", handleClick);
@@ -3559,6 +3638,8 @@ export function createAcademyShell({
         settingsOpen: (store.getState()?.ui?.activeOverlayId ?? null) === "settings",
         pendingImport: typeof pendingImportText === "string",
         coloringOpen,
+        tumbleOpen,
+        tumble: tumbleView?.getDiagnostics() ?? null,
         gymnasticsStage: gymnasticsSession?.getSnapshot?.().stage ?? "preview",
         activeGarmentTemplateId: coloringService?.getSnapshot?.().template.id ?? null
       });

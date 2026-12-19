@@ -94,6 +94,12 @@ export function createAudioService({
     get started() { return started; },
     get unlocked() { return unlocked; },
     playSfx(effectId = "select") { return unlocked ? engine.playSfx(effectId) : false; },
+    /** Plays a scene's music outside the dock change that normally picks it, such as the arcade's. */
+    playScene(sceneId) {
+      if (typeof sceneId !== "string" || !sceneId) throw new TypeError("playScene needs a scene name.");
+      currentScene = sceneId;
+      return unlocked ? engine.startMusic(sceneId) : false;
+    },
     /** Lowers the music for a named reason, such as a gymnastics routine's beat; 1 releases it. */
     setMusicDuck(source, factor) {
       if (typeof source !== "string" || !source) throw new TypeError("setMusicDuck needs a source name.");

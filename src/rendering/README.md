@@ -11,4 +11,6 @@ The rendering layer draws presentation only. It does not update progression, cur
 - `createMaskedTexture` composes a texture with an alpha mask using `destination-in`, preferring OffscreenCanvas with a detached-canvas fallback.
 - The hub canvas scene draws the student with a gentle idle bounce and wave, plus its background and sparkle effects. The active pet is a neighboring animated inline-SVG overlay so the saved species, palette, and equipped adornments stay in sync. Essential text and controls remain DOM-based.
 
+- `scenes/drawTumbleArena.js` draws the Starlight Tumble arena from a run snapshot: a sky for each arena's theme, a cheering crowd, the floor, cushions, springboards, ribbon arches, stars, hoops, the posed gymnast in the colors of the player's outfit and ribbon, with a ribbon trail, and short-lived effects the view passes in. Reduced motion turns off parallax, twinkling, bursts and confetti. It keeps no timers and no state.
+
 Rendering modules never fetch assets at runtime. Future assets must be local imports or generated primitives embedded by the offline build.

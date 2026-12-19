@@ -50,6 +50,16 @@ const STORYBOOK_HARP = Object.freeze([
   Object.freeze({ beat: 3.5, tone: 2, octave: 3, length: 1.5, velocity: 0.25 })
 ]);
 
+/** A galop's oom-pah in four: bass on one, its fifth on three, and a chord on each offbeat. */
+const GALOP_HARP = Object.freeze([
+  Object.freeze({ beat: 0, tone: "bass", octave: 3, length: 0.9, velocity: 0.5 }),
+  Object.freeze({ beat: 1, tone: 1, octave: 4, length: 0.45, velocity: 0.3 }),
+  Object.freeze({ beat: 1, tone: 2, octave: 4, length: 0.45, velocity: 0.27 }),
+  Object.freeze({ beat: 2, tone: 2, octave: 3, length: 0.9, velocity: 0.42 }),
+  Object.freeze({ beat: 3, tone: 1, octave: 4, length: 0.45, velocity: 0.3 }),
+  Object.freeze({ beat: 3, tone: 2, octave: 4, length: 0.45, velocity: 0.27 })
+]);
+
 function freezeSection(chords, melody) {
   return Object.freeze({ chords: Object.freeze(chords), melody: Object.freeze(melody) });
 }
@@ -205,6 +215,38 @@ export const MUSIC_TRACKS = Object.freeze({
       { section: "B", melodyInstrument: "flute" },
       { section: "A", flourish: true }
     ]
+  }),
+  "comet-galop": freezeTrack({
+    id: "comet-galop",
+    title: "Comet Galop",
+    description: "For Starlight Tumble: a bouncy galop for music box and flute, quick as a cartwheel.",
+    bpm: 152,
+    beatsPerBar: 4,
+    melodyInstrument: "musicBox",
+    melodyVelocity: 0.8,
+    accompaniment: { instrument: "harp", pattern: GALOP_HARP },
+    pad: null,
+    sections: {
+      A: freezeSection(
+        ["D", "A", "Bm", "G", "D", "Em", "A7", "D"],
+        ["A5:0.5 D6:0.5 F#6:0.5 D6:0.5 A5:1 F#5:1", "E6:0.5 C#6:0.5 A5:0.5 C#6:0.5 E6:2",
+          "D6:0.5 F#6:0.5 B6:0.5 F#6:0.5 D6:1 B5:1", "G6:1.5 F#6:0.5 E6:2",
+          "A5:0.5 D6:0.5 F#6:0.5 A6:0.5 F#6:1 D6:1", "G6:0.5 F#6:0.5 E6:0.5 B5:0.5 E6:2",
+          "C#6:0.5 E6:0.5 A6:0.5 G6:0.5 F#6:1 E6:1", "D6:2 r:1 A5:1"]
+      ),
+      B: freezeSection(
+        ["G", "D/F#", "Em", "A", "G", "D", "Em", "A7"],
+        ["B5:1 D6:0.5 G6:0.5 B6:1 G6:1", "A6:1.5 F#6:0.5 D6:2",
+          "G6:0.5 F#6:0.5 E6:0.5 D6:0.5 E6:1 B5:1", "C#6:1 E6:1 A6:2",
+          "B6:1 A6:0.5 G6:0.5 F#6:1 G6:1", "A6:1 F#6:0.5 D6:0.5 A5:2",
+          "B5:0.5 E6:0.5 G6:0.5 B6:0.5 A6:1 G6:1", "F#6:1 E6:1 C#6:1 A5:1"]
+      )
+    },
+    form: [
+      { section: "A" },
+      { section: "B", melodyInstrument: "flute" },
+      { section: "A", melodyInstrument: "flute", flourish: true }
+    ]
   })
 });
 
@@ -214,7 +256,8 @@ export const SCENE_MUSIC = Object.freeze({
   pets: "moonbeam-lullaby",
   wardrobe: "ballroom-gown-waltz",
   quests: "royal-map",
-  gymnastics: "ribbon-ballet"
+  gymnastics: "ribbon-ballet",
+  arcade: "comet-galop"
 });
 
 /** The harp glissando that ends a section marked `flourish`: chord tones climbing over its last beat. */

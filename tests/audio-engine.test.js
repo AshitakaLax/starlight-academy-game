@@ -295,6 +295,24 @@ test("service passes a named music duck to the engine", async () => {
   assert.throws(() => service.setMusicDuck("", 0.5), /source name/);
 });
 
+test("service plays a scene's music on request, and remembers it until sound is unlocked", async () => {
+  const music = [];
+  const engine = {
+    setSettings() {}, unlock: async () => true, startMusic: (track) => music.push(track), playSfx() {}, destroy: async () => {}
+  };
+  const target = new EventTargetStub();
+  const service = createAudioService({ engine, store: createGameStore(), gestureTarget: target });
+  await service.start();
+  assert.equal(service.playScene("arcade"), false, "nothing plays before a gesture unlocks sound");
+  assert.deepEqual(music, []);
+  await target.emit("pointerdown", {});
+  assert.deepEqual(music, ["arcade"], "unlocking starts the scene asked for last");
+  service.playScene("gymnastics");
+  assert.deepEqual(music, ["arcade", "gymnastics"]);
+  assert.throws(() => service.playScene(""), /scene name/);
+  await service.stop();
+});
+
 test("audio settings selector provides safe defaults for older saves", () => {
   assert.deepEqual(selectAudioSettings({}), {
     masterVolume: 70, musicVolume: 24, sfxVolume: 55, muted: false

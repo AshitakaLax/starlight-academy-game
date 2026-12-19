@@ -421,6 +421,55 @@ def main() -> None:
         require(restored_page.locator(".chapter-star-trail").get_attribute("aria-label") == "0 of 3 stars lit",
                 "The Harmony Lens did not show its trail of stars.")
 
+        # The Starlight Tumble arcade opens from the Gymnastics Studio, pauses and resumes, and a
+        # finished run saves its score and opens the next arena.
+        restored_page.locator('[data-dock-id="gymnastics"]').click(timeout=5_000)
+        click_button(restored_page, "Play Starlight Tumble")
+        tumble_panel = restored_page.locator("[data-tumble-panel]")
+        require(tumble_panel.is_visible() and tumble_panel.get_attribute("data-tumble-mode") == "lobby",
+                "The Starlight Tumble arcade did not open to its lobby.")
+        require(restored_page.locator('[data-tumble-arena="arena.cloud-springs"]').is_disabled(),
+                "The second tumble arena was open before the first was finished.")
+        click_button(restored_page, "Start Moonlit Floor")
+        require(tumble_panel.get_attribute("data-tumble-mode") == "play",
+                "Starting a tumble run did not begin play.")
+        restored_page.wait_for_function(
+            "() => document.querySelector('[data-tumble-panel]').dataset.tumbleStage === 'running'",
+            timeout=10_000,
+        )
+        restored_page.keyboard.press("p")
+        require(tumble_panel.get_attribute("data-tumble-paused") == "true", "P did not pause the run.")
+        click_button(restored_page, "Resume")
+        require(tumble_panel.get_attribute("data-tumble-paused") == "false", "Resume did not restart the run.")
+        for _ in range(120):
+            if tumble_panel.get_attribute("data-tumble-mode") != "play":
+                break
+            restored_page.keyboard.down("Space")
+            restored_page.wait_for_timeout(420)
+            restored_page.keyboard.up("Space")
+            restored_page.wait_for_timeout(480)
+        restored_page.wait_for_function(
+            "() => document.querySelector('[data-tumble-panel]').dataset.tumbleMode === 'results'",
+            timeout=20_000,
+        )
+        tumble_results = restored_page.locator("[data-tumble-results]").inner_text()
+        require("Routine complete!" in tumble_results and "New arena open: Cloud Springboards!" in tumble_results,
+                "A finished tumble run did not show its results and the newly opened arena.")
+        restored_page.wait_for_timeout(1_000)
+        tumble_save = json.loads(restored_page.evaluate(
+            "(key) => window.__academyQASaveValues.get(key)", STORAGE_KEY
+        )).get("state", {}).get("tumbleArcade", {}).get("arenas", {})
+        require(tumble_save.get("arena.moonlit-floor", {}).get("runs") == 1
+                and tumble_save["arena.moonlit-floor"].get("bestScore", 0) > 0,
+                "The finished tumble run was not saved.")
+        click_button(restored_page, "Choose an arena")
+        require(restored_page.locator('[data-tumble-arena="arena.cloud-springs"]').is_enabled(),
+                "Finishing the first tumble arena did not open the second.")
+        click_button(restored_page, "Back to the studio")
+        require(restored_page.locator("[data-tumble-panel]").is_hidden()
+                and restored_page.locator("[data-tumble-teaser]").is_visible(),
+                "Leaving the arcade did not return to the Gymnastics Studio.")
+
         require(not browser_errors, "Uncaught browser errors: " + " | ".join(browser_errors))
         require(not restored_errors, "Uncaught errors after restore: " + " | ".join(restored_errors))
         require(not console_errors, "Browser console errors: " + " | ".join(console_errors[:10]))
@@ -445,6 +494,7 @@ def main() -> None:
             "dock_exit_miss_recorded": True,
             "hands_on_games": True,
             "backup_export_import": True,
+            "tumble_arcade": True,
         }, indent=2))
         restored_context.close()
         context.close()
