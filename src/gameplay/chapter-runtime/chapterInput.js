@@ -23,12 +23,15 @@ function isGameTarget(root, target) {
  * native button activation and never intercept text entry or modified key chords.
  * Given the game's root, they also answer keys pressed while nothing in the game has
  * focus, so a click beside the game does not hand 1–4 to the hub's dock shortcuts.
+ * `getAnswerChoices(question)` names the answers on screen, which the number keys pick
+ * from; a hands-on game shows fewer or none. Without it, the question's choices are used.
  */
 export function createChapterInputController({
   getCurrentActivity,
   getCurrentQuestion,
   onAnswer,
   onHint,
+  getAnswerChoices = null,
   root = null
 } = {}) {
   if (typeof getCurrentActivity !== "function" || typeof getCurrentQuestion !== "function"
@@ -49,10 +52,13 @@ export function createChapterInputController({
     if (!question || !Array.isArray(question.choices)) return false;
 
     if (/^[1-4]$/.test(event.key)) {
+      const choices = typeof getAnswerChoices === "function" ? getAnswerChoices(question) : question.choices;
       const choiceIndex = Number(event.key) - 1;
-      if (choiceIndex >= question.choices.length) return false;
+      // A number pressed during a question belongs to it even with no answer behind it, so it
+      // never reaches the hub's dock shortcuts and takes the student out of the activity.
       event.preventDefault?.();
-      onAnswer(question.choices[choiceIndex]);
+      if (!Array.isArray(choices) || choiceIndex >= choices.length) return true;
+      onAnswer(choices[choiceIndex]);
       return true;
     }
 

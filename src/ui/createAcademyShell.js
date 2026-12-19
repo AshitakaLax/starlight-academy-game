@@ -14,10 +14,17 @@ import { createAcademyScene } from "../rendering/scenes/createAcademyScene.js";
 import { isRoutineUnlocked } from "../gameplay/gymnastics/gymnasticsCatalog.js";
 import { createPetCharacterPresentation, describePetGreeting } from "./petCharacter.js";
 import {
-  describeAnswerChoice, describeAnswerHelp, describeCompanionUnlock, describeIncorrectAnswer,
-  describeNewCompanions, describeNextChapterAction, describeQuestionSolved, describeRewardGrant,
-  describeRunSummary, describeStars, describeUnlockRequirement, shouldNumberAnswerChoices
+  describeAnswerChoice, describeAnswerHelp, describeCompanionUnlock, describeGameHelp, describeGameStart,
+  describeIncorrectAnswer, describeNewCompanions, describeNextChapterAction, describeQuestionSolved,
+  describeRewardGrant, describeRunSummary, describeStars, describeUnlockRequirement, shouldNumberAnswerChoices
 } from "./chapterMessages.js";
+import {
+  createActivityGame, createActivityGameState, getActivityGameChoices
+} from "../gameplay/activity-games/activityGames.js";
+import {
+  advanceStreak, describeCompanionCheer, describeStarTrail
+} from "../gameplay/activity-games/activityCheer.js";
+import { renderActivityGame } from "./activityGameView.js";
 
 const DESTINATIONS = Object.freeze({
   chapters: Object.freeze({
@@ -539,6 +546,16 @@ export function createAcademyShell({
   let chapterQuestionForActivity = null;
   let chapterQuestionIndex = 0;
   let chapterAttempt = null;
+  // The hands-on game for the current question, if its activity has one, and how far it has been played.
+  let chapterGame = null;
+  let chapterGameState = null;
+  // The game layer around every question: first-try answers in a row, the companion's latest
+  // cheer, and a one-shot reaction to the last answer. None of it is saved.
+  let chapterStreak = 0;
+  let chapterCheer = { event: "start", turn: 0 };
+  // The companion's reaction to the last answer, until the time it ends. An answer can redraw the
+  // chapter more than once, so the reaction lasts a moment rather than one drawing.
+  let chapterReaction = null;
   let chapterAskedQuestionKeys = [];
   let chapterQuestionSeedSequence = 0;
   let chapterHintPresentation = null;
@@ -987,6 +1004,8 @@ export function createAcademyShell({
     recordAbandonedQuestion();
     chapterQuestion = question;
     chapterAttempt = question ? createQuestionAttempt(question) : null;
+    chapterGame = question ? createActivityGame(question) : null;
+    chapterGameState = chapterGame ? createActivityGameState(chapterGame) : null;
     if (question) chapterAskedQuestionKeys = [...chapterAskedQuestionKeys, questionContentKey(question)];
   }
 
@@ -994,6 +1013,8 @@ export function createAcademyShell({
     recordAbandonedQuestion();
     chapterQuestion = null;
     chapterAttempt = null;
+    chapterGame = null;
+    chapterGameState = null;
     chapterAskedQuestionKeys = [];
     chapterQuestionForActivity = null;
     chapterQuestionIndex = 0;
@@ -1722,6 +1743,122 @@ export function createAcademyShell({
     parent.append(showcase);
   }
 
+  /** Answer buttons for a question's choices, numbered for the 1–4 keys unless the answers are numbers. */
+  function createChapterChoiceGrid(choiceList, numbered) {
+    const choices = documentRef.createElement("div");
+    choices.className = "chapter-answer-grid";
+    choices.setAttribute("role", "group");
+    choices.setAttribute("aria-label", "Choose an answer");
+    for (const [choiceIndex, choice] of choiceList.entries()) {
+      const button = documentRef.createElement("button");
+      button.type = "button";
+      button.className = "chapter-answer-choice";
+      button.dataset.chapterAnswer = String(choice);
+      const tried = chapterAttempt?.hasTried(choice) === true;
+      // A tried choice is marked with a symbol and words, not only a color, and cannot be chosen again.
+      const description = describeAnswerChoice(choice, choiceIndex, { numbered, tried });
+      button.textContent = description.text;
+      button.disabled = tried;
+      if (tried) button.dataset.answerState = "tried";
+      button.setAttribute("aria-label", description.label);
+      choices.append(button);
+    }
+    return choices;
+  }
+
+  /**
+   * The line above a question: the lesson or challenge progress, a trail of stars with one star per
+   * question, and the first-try streak once there is one. Each is written out, not only drawn.
+   */
+  function renderChapterTopline(activity, metadata, questionCount) {
+    const topline = documentRef.createElement("div");
+    topline.className = "chapter-question-topline";
+    if (activity.type === "challenge") {
+      appendChapterText(topline, "p", (metadata.challengeLabel ?? "Challenge progress") + ": "
+        + (chapterQuestionIndex + 1) + " of " + questionCount, "chapter-question-kicker");
+    } else {
+      appendChapterText(topline, "p", metadata.lessonLabel ?? activity.title, "chapter-question-kicker");
+    }
+    const trail = describeStarTrail({ solved: chapterQuestionIndex, total: questionCount });
+    const stars = documentRef.createElement("p");
+    stars.className = "chapter-star-trail";
+    stars.setAttribute("role", "img");
+    stars.setAttribute("aria-label", trail.label);
+    for (const state of trail.stars) {
+      const star = documentRef.createElement("span");
+      star.dataset.star = state;
+      star.textContent = state === "lit" ? "★" : "☆";
+      stars.append(star);
+    }
+    topline.append(stars);
+    if (chapterStreak >= 2) {
+      appendChapterText(topline, "p", "✨ " + chapterStreak + " first-try answers in a row", "chapter-streak");
+    }
+    return topline;
+  }
+
+  /**
+   * The companion beside the answer feedback. The active pet, or Professor Hoot before a pet has
+   * joined, says a line about the last answer, and the pet reacts once to a new answer.
+   */
+  function renderChapterCheer(game) {
+    const row = documentRef.createElement("div");
+    row.className = "chapter-cheer";
+    const pet = petCollectionService?.getSnapshot?.().activePet ?? null;
+    const companion = documentRef.createElement("div");
+    companion.className = "chapter-cheer-companion";
+    companion.setAttribute("aria-hidden", "true");
+    let name = null;
+    if (pet?.unlocked === true) {
+      name = pet.title;
+      const fresh = chapterReaction !== null && gymnasticsNow() < chapterReaction.until;
+      const reaction = !fresh ? "idle" : chapterReaction.kind === "correct" ? "play" : "pat";
+      const presentation = createPetCharacterPresentation(pet, reaction, getCompanionAccessories());
+      companion.dataset.species = presentation.species;
+      companion.innerHTML = presentation.markup;
+    } else {
+      companion.dataset.species = "owl";
+      companion.textContent = "🦉";
+    }
+    const bubble = documentRef.createElement("div");
+    bubble.className = "chapter-cheer-bubble";
+    appendChapterText(bubble, "p", describeCompanionCheer({
+      event: chapterCheer.event, name, streak: chapterStreak, turn: chapterCheer.turn
+    }), "chapter-cheer-line");
+    const feedback = documentRef.createElement("p");
+    feedback.className = "chapter-question-feedback";
+    feedback.setAttribute("role", "status");
+    feedback.setAttribute("aria-live", "polite");
+    feedback.textContent = chapterActivityFeedback || describeGameStart(game);
+    bubble.append(feedback);
+    row.append(companion, bubble);
+    return row;
+  }
+
+  /** A burst of sparkles over the chapter after a correct answer; left out when motion is reduced. */
+  function playChapterSparkles() {
+    if (shell.dataset.reducedMotion === "true") return;
+    const burst = documentRef.createElement("div");
+    burst.className = "chapter-sparkle-burst";
+    burst.setAttribute("aria-hidden", "true");
+    const glyphs = ["✦", "★", "✧", "♥"];
+    for (let index = 0; index < 16; index += 1) {
+      const sparkle = documentRef.createElement("span");
+      sparkle.textContent = glyphs[index % glyphs.length];
+      sparkle.style.setProperty("--sparkle-angle", (index * 22.5 + (index % 2) * 9) + "deg");
+      sparkle.style.setProperty("--sparkle-distance", (90 + (index % 3) * 34) + "px");
+      sparkle.style.setProperty("--sparkle-delay", (index % 4) * 40 + "ms");
+      burst.append(sparkle);
+    }
+    panel.chapterActivityBody.append(burst);
+    windowRef?.setTimeout?.(() => burst.remove(), 1400);
+  }
+
+  /** A gentle wobble of the answer area after a wrong answer; the stylesheet stills it when motion is reduced. */
+  function wobbleChapterAnswer() {
+    panel.chapterActivityBody.querySelector(".chapter-question-card")?.classList.add("is-missed");
+  }
+
   function renderChapterActivity(snapshot, activity) {
     const body = panel.chapterActivityBody;
     body.replaceChildren();
@@ -1753,59 +1890,48 @@ export function createAcademyShell({
         appendChapterText(body, "p", "This learning activity is not connected yet.");
         return;
       }
-      const definition = activityRegistry.get(activity.activityId);
+      const game = chapterGame;
       const questionCount = Math.max(1, Number.isInteger(metadata.questionCount) ? metadata.questionCount : 1);
       const card = documentRef.createElement("section");
       card.className = "chapter-question-card";
+      if (game) card.dataset.gameMode = game.mode;
       card.setAttribute(
         "aria-label",
         activity.type === "challenge" ? activity.title + " question" : activity.title + " learning question"
       );
-      if (activity.type === "challenge") {
-        appendChapterText(card, "p", (metadata.challengeLabel ?? "Challenge progress") + ": " + (chapterQuestionIndex + 1) + " of " + questionCount);
-      } else if (metadata.lessonLabel) {
-        appendChapterText(card, "p", metadata.lessonLabel, "chapter-question-kicker");
+      card.append(renderChapterTopline(activity, metadata, questionCount));
+      appendChapterText(card, "h4", game?.prompt ?? question.prompt, "chapter-question-prompt");
+      // A game that redraws the question's picture as something to play replaces the picture.
+      if (!game?.replacesStimulus) {
+        renderChapterFractionStimulus(card, question.stimulus);
+        renderChapterWordStimulus(card, question.stimulus);
+        renderChapterGeometryStimulus(card, question.stimulus);
+        renderChapterHabitatStimulus(card, question.stimulus);
+        renderChapterPlantStimulus(card, question.stimulus);
+        renderChapterLanguageStimulus(card, question.stimulus);
+        renderChapterMeasurementStimulus(card, question.stimulus);
+        renderChapterChimeraStimulus(card, question.stimulus);
+        renderChapterChampionshipStimulus(card, question.stimulus);
       }
-      appendChapterText(card, "h4", question.prompt, "chapter-question-prompt");
-      renderChapterFractionStimulus(card, question.stimulus);
-      renderChapterWordStimulus(card, question.stimulus);
-      renderChapterGeometryStimulus(card, question.stimulus);
-      renderChapterHabitatStimulus(card, question.stimulus);
-      renderChapterPlantStimulus(card, question.stimulus);
-      renderChapterLanguageStimulus(card, question.stimulus);
-      renderChapterMeasurementStimulus(card, question.stimulus);
-      renderChapterChimeraStimulus(card, question.stimulus);
-      renderChapterChampionshipStimulus(card, question.stimulus);
       const numberedChoices = shouldNumberAnswerChoices(question);
-      appendChapterText(card, "p", describeAnswerHelp({
-        numbered: numberedChoices,
-        choiceCount: question.choices?.length ?? 0
-      }), "chapter-question-help");
-      const choices = documentRef.createElement("div");
-      choices.className = "chapter-answer-grid";
-      choices.setAttribute("role", "group");
-      choices.setAttribute("aria-label", "Choose an answer");
-      for (const [choiceIndex, choice] of (question.choices ?? []).entries()) {
-        const button = documentRef.createElement("button");
-        button.type = "button";
-        button.className = "chapter-answer-choice";
-        button.dataset.chapterAnswer = String(choice);
-        const tried = chapterAttempt?.hasTried(choice) === true;
-        // A tried choice is marked with a symbol and words, not only a color, and cannot be chosen again.
-        const description = describeAnswerChoice(choice, choiceIndex, { numbered: numberedChoices, tried });
-        button.textContent = description.text;
-        button.disabled = tried;
-        if (tried) button.dataset.answerState = "tried";
-        button.setAttribute("aria-label", description.label);
-        choices.append(button);
+      appendChapterText(card, "p", game
+        ? describeGameHelp(game, { numbered: numberedChoices })
+        : describeAnswerHelp({ numbered: numberedChoices, choiceCount: question.choices?.length ?? 0 }),
+      "chapter-question-help");
+      if (game) {
+        card.append(renderActivityGame({
+          documentRef,
+          game,
+          state: chapterGameState,
+          numbered: numberedChoices,
+          hasTried: (answer) => chapterAttempt?.hasTried(answer) === true,
+          onStateChange: (state) => { chapterGameState = state; },
+          renderChoices: (choices) => createChapterChoiceGrid(choices, numberedChoices)
+        }));
+      } else {
+        card.append(createChapterChoiceGrid(question.choices ?? [], numberedChoices));
       }
-      card.append(choices);
-      const feedback = documentRef.createElement("p");
-      feedback.className = "chapter-question-feedback";
-      feedback.setAttribute("role", "status");
-      feedback.setAttribute("aria-live", "polite");
-      feedback.textContent = chapterActivityFeedback || "Choose an answer. You can retry or ask Professor Hoot for a clue.";
-      card.append(feedback);
+      card.append(renderChapterCheer(game));
       const tools = documentRef.createElement("div");
       tools.className = "chapter-question-tools";
       const hintButton = documentRef.createElement("button");
@@ -1870,6 +1996,9 @@ export function createAcademyShell({
       return;
     }
     chapterCelebration = "";
+    chapterStreak = advanceStreak(chapterStreak, result);
+    chapterCheer = { event: result.correct ? "correct" : "incorrect", turn: chapterCheer.turn + 1 };
+    chapterReaction = { kind: result.correct ? "correct" : "incorrect", until: gymnasticsNow() + 900 };
     if (result.correct) {
       const hintLevel = hintService?.getSession?.(question.id)?.lastHintStage ?? 0;
       const evidence = chapterAttempt.takeEvidence(hintLevel);
@@ -1888,12 +2017,15 @@ export function createAcademyShell({
         chapterQuestionIndex += 1;
         chapterQuestion = null;
         chapterAttempt = null;
+        chapterGame = null;
+        chapterGameState = null;
         chapterHintPresentation = null;
         chapterActivityFeedback = describeQuestionSolved({
           metadata, solvedCount: chapterQuestionIndex, questionCount
         });
       }
       renderChapters();
+      playChapterSparkles();
       focusChapterStep();
       return;
     }
@@ -1901,6 +2033,7 @@ export function createAcademyShell({
     chapterHintPresentation = presentation;
     chapterActivityFeedback = describeIncorrectAnswer(answer, { hintStage: presentation?.stage ?? 0 });
     renderChapters();
+    wobbleChapterAnswer();
     focusChapterStep();
   }
 
@@ -1910,7 +2043,14 @@ export function createAcademyShell({
       completionButton?.focus?.();
       return;
     }
-    const firstAnswer = panel.chapterActivityBody.querySelector("[data-chapter-answer]:not([disabled])");
+    // A game with no answer buttons showing starts at its own control: the dial, the ribbon or the tray.
+    const gameControl = chapterGame && getActivityGameChoices(chapterGame, chapterGameState).length === 0
+      ? panel.chapterActivityBody.querySelector("[data-game-focus]:not([disabled])")
+      : null;
+    const firstAnswer = gameControl
+      ?? panel.chapterActivityBody.querySelector(
+        ".chapter-answer-choice[data-chapter-answer]:not([disabled]), .sort-basket[data-chapter-answer]:not([disabled])"
+      );
     if (firstAnswer && typeof firstAnswer.focus === "function") {
       firstAnswer.focus();
       return;
@@ -1936,11 +2076,15 @@ export function createAcademyShell({
       ? activeChapterSession?.getSnapshot?.().currentActivity ?? null
       : null,
     getCurrentQuestion: () => chapterQuestion,
+    getAnswerChoices: (question) => chapterGame
+      ? getActivityGameChoices(chapterGame, chapterGameState)
+      : question.choices,
     root,
     onAnswer: (answer) => submitChapterAnswer(answer),
     onHint: (question) => {
       chapterHintPresentation = hintService?.requestHint?.(question) ?? null;
       chapterActivityFeedback = "A clue is ready. Read it, then try the same question again.";
+      chapterCheer = { event: "hint", turn: chapterCheer.turn + 1 };
       renderChapters();
       focusChapterStep();
     }
@@ -2443,15 +2587,19 @@ export function createAcademyShell({
         if (activeChapterSession?.getSnapshot?.().isComplete) activeChapterSession.exit();
         activeChapterId = control.dataset.chapterId;
         resetChapterQuestion();
+        chapterStreak = 0;
+        chapterCheer = { event: "start", turn: chapterCheer.turn };
         chapterCelebration = "";
         activeChapterSession = chapterRuntimeService.createSession(activeChapterId);
         activeChapterSession.start();
       } else if (action === "complete-activity" && activeChapterSession) {
         chapterCelebration = "";
+        chapterCheer = { event: "start", turn: chapterCheer.turn };
         activeChapterSession.completeActivity();
         resetChapterQuestion();
       } else if (action === "skip-activity" && activeChapterSession) {
         chapterCelebration = "";
+        chapterCheer = { event: "start", turn: chapterCheer.turn };
         recordAbandonedQuestion();
         if (activeChapterSession.getSnapshot().currentActivity?.type === "gymnastics") {
           stopGymnasticsClock();
@@ -2465,6 +2613,7 @@ export function createAcademyShell({
       } else if (action === "request-hint" && activeChapterSession && chapterQuestion) {
         chapterHintPresentation = hintService?.requestHint?.(chapterQuestion) ?? null;
         chapterActivityFeedback = "A clue is ready. Read it, then try the same question again.";
+        chapterCheer = { event: "hint", turn: chapterCheer.turn + 1 };
       } else if (action === "parallel-question" && activeChapterSession && chapterQuestion) {
         const result = hintService?.solveParallel?.(chapterQuestion.id);
         if (result?.question) {

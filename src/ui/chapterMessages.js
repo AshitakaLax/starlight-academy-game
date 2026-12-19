@@ -135,3 +135,36 @@ export function describeAnswerHelp({ numbered = true, choiceCount = 4 } = {}) {
     : ANSWER_KEY_HELP[count - 1];
   return "Choose with the mouse or " + keys + ". Press H whenever you would like a hint.";
 }
+
+const BASKET_KEY_HELP = Object.freeze([
+  "press 1",
+  "press 1 or 2 for the first or second basket",
+  "press 1–3 for the first, second or third basket",
+  "press 1–4 for the first to fourth basket"
+]);
+
+/** The help line under a hands-on game: how to play it, which keys work, and the hint key. */
+export function describeGameHelp(game, { numbered = true } = {}) {
+  const hint = " Press H whenever you would like a hint.";
+  if (game?.mode === "sort") {
+    const count = Math.min(4, Math.max(1, game.baskets.length));
+    const keys = numbered ? (count === 2 ? "press 1 or 2" : "press 1–" + count) : BASKET_KEY_HELP[count - 1];
+    return game.instructions + " You can also " + keys + "." + hint;
+  }
+  if (game?.mode === "balance") {
+    return game.instructions + " Once the beam is level, choose the mass with the mouse or the 1–4 keys." + hint;
+  }
+  return String(game?.instructions ?? "") + hint;
+}
+
+/** The first words beside a new game, before the student has answered. */
+export function describeGameStart(game) {
+  const retry = " You can retry or ask Professor Hoot for a clue.";
+  switch (game?.mode) {
+    case "hop": return "Find the stone where the firefly lands." + retry;
+    case "shade": return "Shade the ribbon, then check it." + retry;
+    case "balance": return "Level the beam, then find the mass." + retry;
+    case "sort": return "Choose the basket where the card belongs." + retry;
+    default: return "Choose an answer." + retry;
+  }
+}

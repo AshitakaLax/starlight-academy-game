@@ -1,7 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
-  describeAnswerChoice, describeAnswerHelp, describeCompanionUnlock, describeIncorrectAnswer,
+  describeAnswerChoice, describeAnswerHelp, describeCompanionUnlock, describeGameHelp, describeGameStart,
+  describeIncorrectAnswer,
   describeNewCompanions, describeNextChapterAction, describeQuestionSolved, describeRewardGrant,
   describeRunSummary, describeStars, describeUnlockRequirement, shouldNumberAnswerChoices
 } from "../src/ui/chapterMessages.js";
@@ -111,4 +112,18 @@ test("the help line names the keys for the answers on screen", () => {
     "Choose with the mouse or press 1–3 for the first, second or third answer. Press H whenever you would like a hint.");
   assert.equal(describeAnswerHelp({ numbered: false, choiceCount: 2 }),
     "Choose with the mouse or press 1 or 2 for the first or second answer. Press H whenever you would like a hint.");
+});
+
+test("game help names the way to play, the keys that work and the hint key", () => {
+  const sort = { mode: "sort", instructions: "Drag the card.", baskets: [{}, {}] };
+  assert.equal(describeGameHelp(sort, { numbered: true }),
+    "Drag the card. You can also press 1 or 2. Press H whenever you would like a hint.");
+  assert.equal(describeGameHelp({ ...sort, baskets: [{}, {}, {}, {}] }, { numbered: false }),
+    "Drag the card. You can also press 1–4 for the first to fourth basket. Press H whenever you would like a hint.");
+  assert.match(describeGameHelp({ mode: "balance", instructions: "Add weights." }), /^Add weights\. Once the beam is level.*1–4 keys/);
+  assert.equal(describeGameHelp({ mode: "hop", instructions: "Hop." }), "Hop. Press H whenever you would like a hint.");
+  for (const mode of ["hop", "shade", "balance", "sort"]) {
+    assert.match(describeGameStart({ mode }), /Professor Hoot/);
+  }
+  assert.match(describeGameStart(null), /^Choose an answer\./);
 });

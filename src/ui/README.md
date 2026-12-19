@@ -29,3 +29,11 @@ The Quests destination uses the chapter runtime snapshot and curriculum evidence
 - The completion screen shows the run's stars as glyphs and as text, the keepsake with its gems and sparkles, new companions, outfits and gymnastics routines, and a "Start Chapter N" button for the next chapter, which receives focus.
 - The Quest Board ends with a keepsake shelf. Earned keepsakes are filled and say where they were earned; the rest say what to finish, so the state is never shown by color alone.
 - `chapterMessages.js` holds this wording as pure functions, tested in `tests/chapter-messages.test.js`.
+
+## Hands-on games and the game layer
+
+- An activity listed in `src/gameplay/activity-games/activityGameCatalog.js` is played as a game instead of answer buttons. `activityGameView.js` draws it: the firefly hop's stones, number line and dial; the fraction ribbon, with a starting ribbon to match in the Harmony Lens; the treasure balance's beam, pans, weight tray and, once level, its answers; and the sorting baskets with a card to drag.
+- A game redraws itself as it is played and hands each new state to the shell, so a redraw after an answer keeps it. It answers through a button with `data-chapter-answer`, like the answer buttons, so attempts, hints, evidence and stars are unchanged.
+- The hop dial and the ribbon are sliders: arrow, Page, Home and End keys move them, typed digits set them, and Enter checks the answer. Balance weights and baskets are buttons. The tilt of the beam and every other state are also written out, and the balance's status line is announced.
+- The keys 1–4 pick from the answers on screen (`getAnswerChoices`); with none showing, they do nothing rather than reach the dock shortcuts.
+- Around every question: a trail of stars (one per question, also given as "1 of 3 stars lit"), a first-try streak from two answers in a row, and the active pet, or Professor Hoot before a pet has joined, in a speech bubble that holds the feedback. The pet flips for a correct answer and giggles kindly at a miss. A correct answer bursts into sparkles and a miss wobbles the answer area; reduced motion leaves out the sparkles and keeps everything still. None of this is saved.

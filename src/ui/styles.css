@@ -1693,3 +1693,151 @@ button.pet-character-stage:focus-visible { outline: 3px solid #7d58a3; outline-o
 .gymnastics-routine-choice[data-routine-state="locked"] { border-style: dashed; color: #6f6080; background: #fcfaff; cursor: not-allowed; opacity: 1; }
 .gymnastics-routine-choice[data-routine-state="locked"] small { color: #7a6b87; }
 .gymnastics-routine-choice:disabled:not([data-routine-state="locked"]) { cursor: default; opacity: .7; }
+
+/* Game layer around every chapter question: a star trail, a first-try streak and the companion's cheer. */
+.chapter-activity-body { position: relative; }
+.chapter-question-topline { display: flex; flex-wrap: wrap; align-items: center; gap: .45rem 1rem; }
+.chapter-question-topline .chapter-question-kicker { margin: 0; }
+.chapter-star-trail { display: inline-flex; gap: .2rem; margin: 0; font-size: 1.15rem; line-height: 1; }
+.chapter-star-trail [data-star="lit"] { color: #d8a531; text-shadow: 0 0 8px #f6d27f; }
+.chapter-star-trail [data-star="current"] { color: #9a7fb5; animation: chapter-star-wait 1.8s ease-in-out infinite; }
+.chapter-star-trail [data-star="waiting"] { color: #cbbfd6; }
+.chapter-streak { margin: 0; padding: .2rem .6rem; border: 1px solid #ecd59b; border-radius: 999px; background: linear-gradient(135deg, #fffaf0, #fdf1f7); color: #7a5420; font-size: .78rem; font-weight: 800; }
+@keyframes chapter-star-wait { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.18); } }
+
+.chapter-cheer { display: grid; grid-template-columns: 92px minmax(0, 1fr); align-items: center; gap: .7rem; }
+.chapter-cheer-companion { width: 92px; height: 78px; display: grid; place-items: center; font-size: 2.6rem; }
+.chapter-cheer-companion .pet-character-art { width: 100%; height: 100%; overflow: visible; }
+.chapter-cheer-companion[data-species="owl"] { border-radius: 50%; background: radial-gradient(circle at 50% 40%, #fff8e6, #f1e7f8); }
+.chapter-cheer-bubble { position: relative; display: grid; gap: .3rem; padding: .7rem .95rem; border: 1px solid #e4d8ef; border-radius: 16px; background: #fffdfb; box-shadow: 0 4px 14px #5f3a8512; }
+.chapter-cheer-bubble::before { content: ""; position: absolute; left: -8px; top: calc(50% - 8px); width: 14px; height: 14px; border-left: 1px solid #e4d8ef; border-bottom: 1px solid #e4d8ef; background: #fffdfb; transform: rotate(45deg); }
+.chapter-cheer-line { margin: 0; color: #6d4f8d; font-size: .86rem; font-style: italic; font-weight: 700; }
+.chapter-cheer .chapter-question-feedback { color: var(--ink, #41374f); }
+@media (max-width: 520px) {
+  .chapter-cheer { grid-template-columns: 64px minmax(0, 1fr); }
+  .chapter-cheer-companion { width: 64px; height: 56px; font-size: 2rem; }
+}
+
+.chapter-question-card.is-missed :is(.activity-game, .chapter-answer-grid) { animation: chapter-wobble .45s ease-in-out; }
+@keyframes chapter-wobble { 0%, 100% { transform: translateX(0); } 20% { transform: translateX(-7px) rotate(-.6deg); } 45% { transform: translateX(6px) rotate(.5deg); } 70% { transform: translateX(-3px); } }
+
+.chapter-sparkle-burst { position: absolute; left: 50%; top: 5.5rem; width: 0; height: 0; pointer-events: none; z-index: 3; }
+.chapter-sparkle-burst span {
+  position: absolute; left: -.5em; top: -.5em; color: #e0ad3a; font-size: 1.35rem; text-shadow: 0 0 10px #ffe7a6;
+  opacity: 0; animation: chapter-sparkle 1.1s cubic-bezier(.2, .7, .3, 1) var(--sparkle-delay, 0ms) forwards;
+}
+.chapter-sparkle-burst span:nth-child(3n) { color: #c26ea0; }
+.chapter-sparkle-burst span:nth-child(4n) { color: #8a63b5; }
+@keyframes chapter-sparkle {
+  0% { transform: rotate(var(--sparkle-angle)) translateY(0) scale(.3); opacity: 0; }
+  20% { opacity: 1; }
+  100% { transform: rotate(var(--sparkle-angle)) translateY(calc(-1 * var(--sparkle-distance))) scale(1.1) rotate(160deg); opacity: 0; }
+}
+
+/* Hands-on chapter games. Every state is also given in words in the status line or on the controls. */
+.activity-game { display: grid; gap: .8rem; padding: 1rem; border: 1px solid #e7dff0; border-radius: 16px; background: linear-gradient(135deg, #fbf8ff, #fffaf1); }
+.activity-game-controls { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: .6rem; }
+.activity-game-step { width: 2.9rem; height: 2.9rem; border: 1px solid #cdbadf; border-radius: 50%; background: #fff; color: #5d3d80; font: inherit; font-size: 1.2rem; font-weight: 900; cursor: pointer; }
+.activity-game-step:hover { background: #f5eefb; }
+.activity-game-dial { min-width: 4.6rem; margin: 0; padding: .45rem .8rem; border: 2px solid #8b67ad; border-radius: 14px; background: #fff; color: #4a2d6b; font-size: 1.6rem; font-weight: 900; text-align: center; }
+.activity-game-submit { min-height: 2.9rem; padding: 0 1.2rem; border: 1px solid #7147a0; border-radius: 14px; background: linear-gradient(135deg, #8057ad, #68408f); box-shadow: 0 6px 15px #5f3a8533; color: #fff; font: inherit; font-size: 1rem; font-weight: 900; cursor: pointer; }
+.activity-game-submit:hover:not(:disabled) { filter: brightness(1.08); }
+.activity-game-submit:disabled { border-style: dashed; background: #f1ecf6; box-shadow: none; color: #8d7f98; cursor: not-allowed; }
+.activity-game-status { margin: 0; color: #5f4a72; font-weight: 700; text-align: center; }
+.activity-game :is(button, [tabindex="0"]):focus-visible { outline: 3px solid #8463a8; outline-offset: 3px; }
+
+/* Firefly hop: lit stones, the stone the firefly is aiming for, and a number line to tap. */
+.hop-stones { display: flex; flex-wrap: wrap; justify-content: center; gap: 1.3rem; margin: .4rem 0 0; padding: 1.2rem .5rem .3rem; list-style: none; }
+.hop-stone { position: relative; display: grid; place-items: center; width: 3.6rem; height: 3rem; border-radius: 50% 50% 46% 46%; background: radial-gradient(circle at 50% 30%, #fff7d8, #f0d995); box-shadow: inset 0 -5px 0 #d9bd73, 0 0 16px #f7df9a; color: #5c3f12; font-size: 1.2rem; font-weight: 900; animation: hop-stone-light .35s ease-out calc(var(--stone-index, 0) * 70ms) both; }
+.hop-stone + .hop-stone::before { content: ""; position: absolute; right: calc(100% - .4rem); bottom: 70%; width: 2.1rem; height: 1.1rem; border: 2px dashed #c9a85a; border-color: #c9a85a #c9a85a transparent transparent; border-radius: 0 100% 0 0; opacity: .7; }
+.hop-stone[data-stone="target"] { border: 3px dashed #8b67ad; background: radial-gradient(circle at 50% 30%, #fff, #efe4fa); box-shadow: 0 0 0 4px #efe4fa, 0 0 22px #c8a8ec; color: #4a2d6b; }
+.hop-firefly { position: absolute; top: -1.35rem; color: #e3ad25; font-size: 1.3rem; text-shadow: 0 0 10px #ffe48a; animation: hop-firefly-hover 1.4s ease-in-out infinite; }
+@keyframes hop-stone-light { from { transform: translateY(6px) scale(.85); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes hop-firefly-hover { 0%, 100% { transform: translateY(0) rotate(-8deg); } 50% { transform: translateY(-5px) rotate(8deg); } }
+.hop-ruler { display: flex; overflow-x: auto; padding: .2rem 0 .4rem; border-top: 3px solid #c8b4dc; touch-action: pan-x; }
+.hop-tick { position: relative; flex: 1 0 1.75rem; padding-top: .65rem; color: #7a6a89; font-size: .78rem; font-weight: 800; text-align: center; cursor: pointer; user-select: none; }
+.hop-tick::before { content: ""; position: absolute; top: -3px; left: calc(50% - 1px); width: 2px; height: .55rem; background: #b39dca; }
+.hop-tick:hover { color: #4a2d6b; }
+.hop-tick[data-selected="true"] { color: #fff; }
+.hop-tick[data-selected="true"]::after { content: ""; position: absolute; z-index: -1; left: calc(50% - .95rem); top: .35rem; width: 1.9rem; height: 1.6rem; border-radius: 999px; background: #7a52a3; }
+.hop-tick[data-tried="true"] { color: #b2a6bd; text-decoration: line-through; }
+.hop-ruler { position: relative; z-index: 0; }
+
+/* Fraction ribbon: tap or drag to shade from the left; a starting ribbon above it to match. */
+.shade-row { display: grid; gap: .35rem; }
+.shade-label { margin: 0; color: #79678a; font-size: .82rem; font-weight: 800; }
+.shade-ribbon { display: grid; grid-template-columns: repeat(var(--parts, 4), minmax(0, 1fr)); gap: 3px; min-height: 3.1rem; padding: 4px; border: 2px solid #9b84b1; border-radius: 12px; background: #fff; cursor: pointer; touch-action: none; user-select: none; }
+.shade-ribbon.is-reference { min-height: 2.4rem; border-style: dashed; cursor: default; }
+.shade-part { min-width: 0; border-radius: 6px; background: #f3edf8; box-shadow: inset 0 0 0 1px #e2d7ec; transition: background-color .15s ease, transform .15s ease; }
+.shade-part.is-shaded { background: linear-gradient(145deg, #a27ad0, #6c4594); box-shadow: inset 0 0 0 1px #573879, 0 0 8px #c6a6ec; }
+.shade-ribbon:not(.is-reference) .shade-part:hover { transform: scaleY(1.06); }
+.shade-ribbon.is-reference .shade-part.is-shaded { background: repeating-linear-gradient(45deg, #e9c46a, #e9c46a 6px, #f3d892 6px, #f3d892 12px); box-shadow: inset 0 0 0 1px #c99a2e; }
+
+/* Treasure balance: the beam and pans turn with the weights; the pan and tray are buttons. */
+.balance-frame { display: grid; justify-items: center; }
+.balance-scene { width: min(100%, 460px); height: auto; overflow: visible; }
+.balance-base { fill: #b799cf; }
+.balance-post { fill: #8f6fae; }
+.balance-crown { fill: #e8c879; stroke: #b88d2c; stroke-width: 2; }
+.balance-arm { fill: #c99a2e; stroke: #9a7020; stroke-width: 1.5; }
+.balance-pivot { fill: #fff5d6; stroke: #9a7020; stroke-width: 2; }
+.balance-string { fill: none; stroke: #a58bbf; stroke-width: 1.6; }
+.balance-dish { fill: #e8daf3; stroke: #8f6fae; stroke-width: 2; }
+.balance-object { fill: #f2a7c0; stroke: #b96b8a; stroke-width: 2; }
+.balance-object-ribbon { fill: #fff3c4; }
+.balance-object-bow { fill: #fff3c4; stroke: #c99a2e; stroke-width: 1.2; }
+.balance-object-mark { fill: #6c2f4e; font-size: 20px; font-weight: 900; }
+.balance-weight-shape { fill: #9aa7bd; stroke: #58647a; stroke-width: 1.5; }
+.balance-weight-shape[data-grams="25"] { fill: #c9d3e2; }
+.balance-weight-shape[data-grams="200"] { fill: #7a879e; }
+.balance-weight-label { fill: #fff; font-size: 9px; font-weight: 900; paint-order: stroke; stroke: #4a5468; stroke-width: 2px; }
+.balance-beam, .balance-pan { transform-box: view-box; transition: transform .7s cubic-bezier(.34, 1.56, .64, 1); }
+.balance-beam { transform-origin: 210px 60px; }
+.balance-object-line { margin: 0; color: #5f4a72; text-align: center; }
+.balance-shelf { display: grid; gap: .35rem; }
+.balance-shelf-label { margin: 0; color: #79678a; font-size: .78rem; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; }
+.balance-shelf-items { display: flex; flex-wrap: wrap; align-items: flex-end; gap: .45rem; min-height: 2.9rem; }
+.balance-weight { min-width: 4.4rem; min-height: calc(1.6rem + var(--weight-size, 16) * 1px); padding: .3rem .7rem; border: 1px solid #58647a; border-radius: 10px 10px 6px 6px; background: linear-gradient(180deg, #c3cddd, #8e9bb2); color: #1f2838; font: inherit; font-weight: 900; cursor: pointer; }
+.balance-weight:hover:not(:disabled) { filter: brightness(1.07); transform: translateY(-2px); }
+.balance-weight:disabled { border-style: dashed; opacity: .55; cursor: not-allowed; }
+.balance-weight.is-on-pan { background: linear-gradient(180deg, #e4e9f2, #b5c0d2); }
+.balance-empty { color: #8d7f98; font-size: .85rem; font-style: italic; }
+.activity-game[data-balance="level"] .balance-status { color: #2f6b3a; }
+.activity-game[data-balance="level"] .balance-status::before { content: "✓ "; }
+.balance-answers { display: grid; gap: .6rem; padding: .8rem; border: 2px solid #ecd59b; border-radius: 14px; background: #fffaf0; }
+.balance-answers[hidden] { display: none; }
+.balance-answers-prompt { margin: 0; color: #5f4a72; font-weight: 800; }
+
+/* Sorting baskets: drag the card into a basket, or press the basket. */
+.sort-token-row { display: flex; justify-content: center; }
+.sort-token { display: grid; justify-items: center; gap: .15rem; max-width: 22rem; padding: .7rem 1.1rem; border: 2px solid #d8c4ea; border-radius: 14px; background: #fff; box-shadow: 0 6px 16px #5f3a851f; color: #4a2d6b; text-align: center; cursor: grab; touch-action: none; user-select: none; }
+.sort-token.is-dragging { position: relative; z-index: 4; cursor: grabbing; box-shadow: 0 14px 30px #5f3a8540; }
+.sort-token:not(.is-dragging) { transition: transform .25s ease; }
+.sort-token-symbol { font-size: 1.8rem; line-height: 1; }
+.sort-token-text { font-size: 1.15rem; }
+.sort-token-detail { color: #7a6a89; font-size: .76rem; }
+.sort-baskets { display: grid; grid-template-columns: repeat(var(--basket-count, 2), minmax(0, 1fr)); gap: .65rem; }
+.sort-basket { position: relative; display: grid; justify-items: center; align-content: end; gap: .1rem; min-height: 7rem; padding: 1.4rem .5rem .7rem; border: 2px solid #c9a46a; border-radius: 12px 12px 26px 26px; background: repeating-linear-gradient(90deg, #f9ecd2 0 10px, #f3e0bb 10px 20px); color: #5a3d1c; font: inherit; cursor: pointer; }
+.sort-basket::before { content: ""; position: absolute; top: -.7rem; left: 18%; right: 18%; height: 1.2rem; border: 3px solid #c9a46a; border-bottom: 0; border-radius: 999px 999px 0 0; }
+.sort-basket:hover:not(:disabled), .sort-basket.is-drop-target { border-color: #8b67ad; transform: translateY(-3px); box-shadow: 0 8px 18px #5f3a8526; }
+.sort-basket:disabled { border-style: dashed; background: #f6f3f8; color: #9b8ea6; cursor: not-allowed; }
+.sort-basket-icon { font-size: 1.5rem; }
+.sort-basket-title { font-size: 1.05rem; }
+.sort-basket-detail, .sort-basket-tried { font-size: .74rem; }
+.sort-basket-key { position: absolute; top: .35rem; left: .45rem; padding: 0 .35rem; border: 1px solid #c9a46a; border-radius: 5px; background: #fff; font-size: .72rem; font-weight: 800; }
+.sort-basket:focus-visible { outline: 3px solid #8463a8; outline-offset: 3px; }
+@media (max-width: 620px) {
+  .sort-baskets { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .hop-stones { gap: .9rem; }
+  .hop-stone { width: 3rem; height: 2.6rem; font-size: 1rem; }
+}
+
+/* With motion reduced, the game layer and the games keep still: no sparkles, wobble, pulse or swing. */
+@media (prefers-reduced-motion: reduce) {
+  .chapter-star-trail span, .chapter-question-card.is-missed *, .chapter-sparkle-burst, .hop-stone, .hop-firefly { animation: none !important; }
+  .chapter-sparkle-burst { display: none; }
+  .balance-beam, .balance-pan, .shade-part, .sort-token, .sort-basket, .balance-weight { transition: none !important; }
+}
+.academy-shell[data-reduced-motion="true"] :is(.chapter-star-trail span, .chapter-question-card.is-missed *, .hop-stone, .hop-firefly) { animation: none !important; }
+.academy-shell[data-reduced-motion="true"] .chapter-sparkle-burst { display: none; }
+.academy-shell[data-reduced-motion="true"] :is(.balance-beam, .balance-pan, .shade-part, .sort-token, .sort-basket, .balance-weight) { transition: none !important; }
