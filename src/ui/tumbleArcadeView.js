@@ -694,6 +694,7 @@ export function createTumbleArcadeView({
         return;
       }
       mode = "lobby";
+      shownReaction = null;
       setCheer(cheerLine("ready"));
       render();
       windowRef?.requestAnimationFrame?.(() => { if (visible && frameRequest === null) draw(now()); });

@@ -40,11 +40,14 @@ export const gameConfig = Object.freeze({
       })
     })
   }),
+  // Mirror Moves waits movesLeadBeats before the coach's first pose and movesPauseBeats after each
+  // round or slip; a round copied after the coach shows it again earns movesRetryShare of the moves left.
   gymnastics: Object.freeze({
-    traceTolerance: 0.085,
-    traceSampleSpacing: 0.025,
+    movesLeadBeats: 2,
+    movesPauseBeats: 2,
+    movesRetryShare: 0.5,
     timingWindowMs: 260,
-    scoreWeights: Object.freeze({ trace: 0.5, rhythm: 0.5 }),
+    scoreWeights: Object.freeze({ moves: 0.5, rhythm: 0.5 }),
     starThresholds: Object.freeze([50, 70, 90]),
     completedHistoryLimit: 10
   }),

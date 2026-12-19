@@ -37,9 +37,10 @@ Each chapter unlocks after the one before it, and its two quests unlock with it.
 - **Companions.** Pegasus starts the journey. Phoenix joins after Chapter 2 and Nymph Kitten after Chapter 5. Each
   has its own looks, care progress and ability. Care is optional and never decays. The animated pets breathe, blink,
   flutter and wag; they chomp a treat, wiggle under the brush and flip for the ribbon, and tapping one says hi.
-- **Gymnastics studio.** Trace a ribbon path, then tap along to the beat. There are four routines: the Starlight
-  Ribbon Waltz from the start, then Apollo's Lyre Arcs, the Balance Beam Zigzag and Poseidon's Tidal Spiral after
-  Chapters 2, 4 and 8.
+- **Gymnastics studio.** Mirror Moves: the Star Coach shows a chain of poses on the beat, and you copy it with
+  the pose buttons or the arrow keys. Each round adds a pose, and a slip earns one more look. Then the two of you
+  dance it to the music as you tap along to the beat. There are four routines: the Starlight Ribbon Waltz from the
+  start, then Apollo's Lyre Arcs, the Balance Beam Zigzag and Poseidon's Tidal Spiral after Chapters 2, 4 and 8.
 - **Starlight Tumble.** A side arcade in the Gymnastics Studio. Your gymnast runs across the floor: press
   to jump, hold to flip and let go to land. Clean flips over cushions, springboards and hoops build a combo up to ×5;
   stay on the floor under the ribbon arches. Every run reaches the finish ribbon; a bump costs the combo and a little speed.
@@ -118,6 +119,7 @@ tests but still awaits desktop-browser or learner verification.
 - [~] STEP-54 — Fairy-tale music: five original synthesized pieces replace the single held chord per scene, with matching chime effects; the music steps back during a gymnastics routine's beat; automated tests, offline renders and Chromium browser QA pass; listening review pending
 - [~] STEP-55 — Hands-on games: firefly hop, fraction ribbon, treasure balance and sorting baskets replace the answer buttons of nine activities, and every question gains a cheering companion, a star trail, first-try streaks, sparkles and a gentle wobble on a miss; keys 1–4 no longer leave a question; automated tests, a browser play-through of all ten chapters and Chromium browser QA pass; learner playtesting pending
 - [~] STEP-56 — Starlight Tumble: a gymnastics side arcade in the Gymnastics Studio. Press to jump, hold to flip, let go to land; combos over cushions, springboards and hoops; ribbon arches to run under; three arenas that open in turn, with medals and saved best scores; its own galop and effects; automated tests, scripted bot runs and Chromium browser QA pass; learner playtesting pending
+- [~] STEP-57 — Mirror Moves: a copy-the-coach pose game replaces ribbon tracing in every gymnastics routine. The Star Coach shows a growing chain of four poses on the beat, the player copies it with pose buttons or the arrow keys, a slip earns one more look, and the gymnasts then dance the poses on every beat caught; tracing-era saves keep their scores; automated tests and Chromium browser QA pass; learner playtesting pending
 
 ## Source layout
 
@@ -182,6 +184,7 @@ See src/core/state/README.md for the store API and usage details.
 
 - Keyboard shortcuts are registered by screen and overlay context; modal overlays suspend background shortcuts.
 - Hub keys 1–5 select the five dock destinations. In chapter learning and challenge activities, keys 1–4 select the first to fourth visible answer; H requests a hint. Math answers, and any answers that contain digits, are shown without numbers in front, so "2. 12" is never read as 2.12; science and language answers keep theirs. During a question, 1–4 and H work even when nothing has focus, as after a click beside the game; they never switch the dock there. These shortcuts are inactive during stories, gymnastics, text entry, or modal dialogs.
+- In Mirror Moves, the arrow keys copy the coach's poses: ↑ star jump, ← arabesque, → split leap and ↓ tuck jump. They work only while the pose buttons are on screen and no dialog is open.
 - In a Starlight Tumble run, Space, Enter, the up arrow and W jump while held, and P pauses. Keys 1–5 do nothing during a run, so a stray key never leaves it. Leaving the page or opening Settings pauses the run.
 - Enter/Space activate focused native controls or advance dialogue when appropriate. Chapter answer choices are native buttons, so Tab and Enter work as well as the number shortcuts.
 - Escape closes the current overlay, or opens Settings when no overlay is active.

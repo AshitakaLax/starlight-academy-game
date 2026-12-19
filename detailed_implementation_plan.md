@@ -9,7 +9,7 @@
 
 ## 1. Product vision and confirmed decisions
 
-*Starlight Academy: Studio of Magic & Motion* is a desktop educational adventure for a young player. It combines learning, gymnastics-inspired rhythm and tracing activities, magical pet companionship, and creative customization. The four pillars should feel like parts of one imaginative academy rather than four unrelated applications.
+*Starlight Academy: Studio of Magic & Motion* is a desktop educational adventure for a young player. It combines learning, gymnastics-inspired pose and rhythm activities, magical pet companionship, and creative customization. The four pillars should feel like parts of one imaginative academy rather than four unrelated applications.
 
 ### 1.1 Confirmed product requirements
 
@@ -22,8 +22,8 @@
 | Gameplay balance | Education, gymnastics, pets, and customization are all important pillars. |
 | Chapter structure | Each chapter may use its own story structure, activity sequence, and gameplay mechanics. Do not force every chapter into one identical template. |
 | Educational adaptation | Adjust difficulty to the player's demonstrated ability, independently by skill. The game should begin near the intended third-grade content range but must not assume that every skill is at the same level. |
-| Gymnastics | Combine tracing and rhythm in the same routine. |
-| Gymnastics scoring | Score tracing accuracy and rhythm timing. Award stars for performance, but never make a missed cue or low score a hard failure. |
+| Gymnastics | Combine copying the coach's poses (Mirror Moves) and rhythm in the same routine. Mirror Moves replaced the original ribbon tracing at STEP-57. |
+| Gymnastics scoring | Score Mirror Moves and rhythm timing. Award stars for performance, but never make a missed cue or low score a hard failure. |
 | Pets | All three mythical pet species are collectible. Each has individual saved progress. Care is optional and pet statistics never decrease automatically, including while the game is closed. |
 | Pet abilities | Each species has a distinct gameplay bonus. Bonuses must not change educational question difficulty or the correctness of learning assessments. |
 | Currency | Star Gems are spendable. Starlight Sparkles are a non-spendable record of mastery and achievements. |
@@ -172,29 +172,29 @@ The exact hint sequence may be overridden by an activity when a different form o
 
 ---
 
-## 4. Gymnastics rhythm-and-tracing system
+## 4. Gymnastics pose-and-rhythm system
 
 ### 4.1 Core interaction
 
-The gymnastics activity combines a visual tracing path with a rhythmic sequence. The recommended interaction is **trace along a path while passing checkpoints on the beat**:
+A routine has two halves: **Mirror Moves**, a pose memory game, and then a dance on the beat. Until STEP-57 the routine opened with tracing a ribbon path; Mirror Moves replaced it with a game that gives the player more to remember, choose and watch.
 
-1. Show the routine's path, beat markers, and a short animated demonstration.
-2. Give a clear count-in so the player can anticipate the tempo.
-3. The player presses and holds the mouse button (or uses an equivalent supported keyboard control) and traces the visible path.
-4. Place visual checkpoints along the path at rhythmic beats. Reaching a checkpoint near its beat earns timing credit.
-5. The routine continues even when the player misses a checkpoint, drifts from the path, or stops tracing.
-6. At the end, show tracing accuracy, rhythm timing, the combined result, and encouraging feedback.
+1. The Star Coach shows a short chain of poses, one on each beat: star jump, arabesque, split leap and tuck jump, each with its own chime.
+2. The player copies the chain with four pose buttons or the arrow keys. Copying it all cheers the round, and the next round adds one more pose.
+3. A slip earns one more look at the same chain; a second slip moves on to the next round. Nothing ends the routine, and the player may skip on to the beat at any time.
+4. A clear count-in leads into the beat, so the player can anticipate the tempo. The player taps on each beat star, and the two gymnasts dance the routine's poses on every beat caught.
+5. The routine continues even when the player misses a beat star.
+6. At the end, show the Mirror Moves score, rhythm timing, the combined result, and encouraging feedback.
 
-Short phrases are preferable to one long uninterrupted trace. Introduce only a few checkpoints at first and increase complexity gradually.
+Short chains are preferable to long ones. Start with two or three poses and grow the chain one pose at a time.
 
 ### 4.2 Two independent performance measures
 
-- **Tracing accuracy:** how closely the player's trace follows the intended path, normalized to a 0–100 score.
-- **Rhythm timing:** how accurately the player reaches beat checkpoints, normalized to a 0–100 score.
+- **Mirror Moves:** how much of each chain the player copied, normalized to a 0–100 score. A round copied after a second look earns half credit for the poses that needed it.
+- **Rhythm timing:** how accurately the player taps the beat checkpoints, normalized to a 0–100 score.
 
 The combined routine score is initially the equal-weight average of the two measures:
 
-`combinedScore = (tracingAccuracy + rhythmTiming) / 2`
+`combinedScore = (mirrorMoves + rhythmTiming) / 2`
 
 Also retain both component scores. Do not allow a very high score in one dimension to completely conceal a very low score in the other when awarding stars.
 
@@ -203,8 +203,8 @@ Also retain both component scores. Do not allow a very high score in one dimensi
 Recommended starting thresholds for playtesting:
 
 - **1 star:** the player reaches the end of the routine. No minimum score is required.
-- **2 stars:** tracing accuracy and rhythm timing are each at least 60.
-- **3 stars:** tracing accuracy and rhythm timing are each at least 85.
+- **2 stars:** Mirror Moves and rhythm timing are each at least 60.
+- **3 stars:** Mirror Moves and rhythm timing are each at least 85.
 
 These thresholds are proposed tuning values. They must be playtested with the intended player and adjusted if they feel discouraging or too easy.
 
@@ -212,13 +212,13 @@ A missed cue never ends a routine. Do not show a failure state, remove previousl
 
 ### 4.4 Accessibility and progression
 
-- Provide a visible count-in, clear checkpoint indicators, and a practice demonstration.
+- Provide a visible count-in, clear checkpoint indicators, and a demonstration of every pose before the player copies it.
 - Support adjustable tempo or an easier practice speed. Tempo choice must not create a punitive experience.
-- Offer a non-drag or keyboard-accessible alternative for routine navigation where feasible, while retaining the main trace-and-rhythm experience.
+- Let every pose be chosen with a button or a key, and announce each pose the coach shows in words, so the game never depends on seeing the figures or on color alone.
 - Use generous timing windows at introductory tiers and tune them with playtesting.
-- Make the trace path visually distinct from background art.
+- Make the coach and the player's gymnast visually distinct from each other and from the background art.
 - Separate player performance from character animation: a missed input may change the flourish, but must not produce an injury or humiliating animation.
-- Record best score, best tracing score, best rhythm score, stars, and play count per routine.
+- Record best score, best Mirror Moves score, best rhythm score, stars, and play count per routine.
 
 ---
 
@@ -263,7 +263,7 @@ Each species has a different optional gameplay bonus. Only the active pet's abil
 
 Recommended initial abilities:
 
-- **Baby Pegasus — Graceful Flight:** a small bonus to Star Gem rewards from completed gymnastics routines. It does not inflate tracing or rhythm accuracy.
+- **Baby Pegasus — Graceful Flight:** a small bonus to Star Gem rewards from completed gymnastics routines. It does not inflate the Mirror Moves or rhythm scores.
 - **Phoenix Chick — Spark Reprise:** an additional Starlight Sparkle bonus for achieving or improving a personal-best streak/achievement. It does not change question difficulty.
 - **Nymph Kitten — Curious Insight:** one optional extra hint token in a chapter. It supplements the normal hint system and never forces an answer or blocks mastery credit.
 
@@ -504,7 +504,7 @@ The first release is complete only when all ten chapters and all twenty side que
 - No chapter requires a perfect score to complete or earn its major reward.
 - Adaptive difficulty is tracked per skill and behaves within the configured tier limits.
 - Hints work for each supported activity and never dead-end the player.
-- Gymnastics always completes; tracing and rhythm scores are recorded separately and combined consistently.
+- Gymnastics always completes; Mirror Moves and rhythm scores are recorded separately and combined consistently.
 - Pet progress is independent for all owned pets and never decreases automatically.
 - Star Gem spending cannot produce a negative balance; major chapter items cannot be purchased to bypass progression.
 - Sparkles are never spent.
@@ -544,7 +544,7 @@ These values need to be filled into centralized content/configuration tables bef
 1. Exact Star Gem reward amounts, accessory prices, and replay reward caps.
 2. Which chapter or side quest unlocks Phoenix and Nymph Kitten.
 3. Exact numeric effect and limit for each pet ability.
-4. Final gymnastics timing windows, trace tolerances, and star thresholds after playtesting. Initial recommended star thresholds are documented in Section 4.3.
+4. Final gymnastics timing windows, Mirror Moves pacing, and star thresholds after playtesting. Initial recommended star thresholds are documented in Section 4.3.
 5. Final question pools, story dialogue, and the forty side-quest activity/reward details.
 6. Starting Star Gem balance (150 is retained as an unconfirmed initial proposal).
 

@@ -515,9 +515,14 @@ export interface PetAbilityConfiguration {
 }
 
 
-export interface GymnasticsPoint {
-  readonly x: number;
-  readonly y: number;
+export type GymnasticsMoveId = "star" | "arabesque" | "leap" | "tuck";
+
+export interface GymnasticsMove {
+  readonly id: GymnasticsMoveId;
+  readonly title: string;
+  readonly key: "ArrowUp" | "ArrowLeft" | "ArrowRight" | "ArrowDown";
+  readonly arrow: string;
+  readonly cue: string;
 }
 
 export interface GymnasticsRoutine {
@@ -526,16 +531,45 @@ export interface GymnasticsRoutine {
   readonly description: string;
   readonly bpm: number;
   readonly countInBeats: number;
-  readonly tracePath: readonly GymnasticsPoint[];
+  /** The Mirror Moves chain; round one copies the first `firstRound` moves, and each round adds one. */
+  readonly moves: readonly GymnasticsMoveId[];
+  readonly firstRound: number;
   readonly beatCheckpoints: readonly number[];
+  readonly unlockChapterId: string | null;
 }
 
-export type GymnasticsRoutineStage = "preview" | "count-in" | "tracing" | "rhythm" | "completed";
+export type GymnasticsRoutineStage = "preview" | "moves" | "count-in" | "rhythm" | "completed";
+
+export type GymnasticsMovesPhase = "watch" | "show" | "copy" | "cheer" | "oops" | "next" | "done";
+
+export interface GymnasticsMovesRound {
+  readonly length: number;
+  readonly status: "pending" | "active" | "perfect" | "second-look" | "moved-on" | "skipped";
+  /** Moves copied before the first slip. */
+  readonly firstTry: number;
+  readonly credit: number;
+}
+
+export interface GymnasticsMovesSnapshot {
+  readonly phase: GymnasticsMovesPhase;
+  readonly phaseStartedAtMs: number;
+  readonly roundIndex: number;
+  readonly roundCount: number;
+  readonly roundLength: number;
+  readonly attempt: 1 | 2;
+  readonly sequence: readonly GymnasticsMoveId[];
+  /** The pose the coach is showing, during the show phase; otherwise null. */
+  readonly shownIndex: number | null;
+  readonly enteredCount: number;
+  readonly lastEntry: Readonly<{ moveId: GymnasticsMoveId; expectedId: GymnasticsMoveId; correct: boolean; index: number; atMs: number }> | null;
+  readonly rounds: readonly GymnasticsMovesRound[];
+}
 
 export interface GymnasticsRoutineResult {
   readonly routineId: string;
   readonly stage: GymnasticsRoutineStage;
-  readonly traceAccuracyScore: number | null;
+  /** The Mirror Moves score; saves from before it hold the old tracing score here. */
+  readonly movesScore: number | null;
   readonly rhythmTimingScore: number | null;
   readonly combinedScore: number | null;
   readonly starRating: number | null;
@@ -545,7 +579,7 @@ export interface GymnasticsRoutineResult {
 export interface GymnasticsRoutineRecord {
   readonly completedRuns: number;
   readonly personalBest: Readonly<{
-    traceAccuracyScore: number;
+    movesScore: number;
     rhythmTimingScore: number;
     combinedScore: number;
     starRating: number;

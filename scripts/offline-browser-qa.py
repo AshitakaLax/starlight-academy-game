@@ -421,9 +421,58 @@ def main() -> None:
         require(restored_page.locator(".chapter-star-trail").get_attribute("aria-label") == "0 of 3 stars lit",
                 "The Harmony Lens did not show its trail of stars.")
 
+        # Mirror Moves: the Star Coach shows a chain of poses on the beat. Copying a round with the
+        # pose buttons, and the next with the arrow keys, lights both; Skip to the beat moves on to
+        # the rhythm, and the finished routine saves its Mirror Moves score.
+        restored_page.locator('[data-dock-id="gymnastics"]').click(timeout=5_000)
+        click_button(restored_page, "Begin practice")
+        move_pad = restored_page.locator("[data-gymnastics-move-pad]")
+        studio_status = restored_page.locator("[data-gymnastics-status]")
+        require(move_pad.is_visible() and move_pad.locator("[data-move-id]").count() == 4,
+                "Mirror Moves did not show its four pose buttons.")
+        poses = {"Star jump": ("star", "ArrowUp"), "Arabesque": ("arabesque", "ArrowLeft"),
+                 "Split leap": ("leap", "ArrowRight"), "Tuck jump": ("tuck", "ArrowDown")}
+
+        def watch_the_coach() -> list[tuple[str, str]]:
+            shown: dict[int, tuple[str, str]] = {}
+            for _ in range(400):
+                pose = re.search(r"shows pose (\d+) of \d+: (.+)\.$", studio_status.inner_text())
+                if pose:
+                    shown[int(pose.group(1))] = poses[pose.group(2)]
+                if move_pad.get_attribute("data-phase") == "copy":
+                    break
+                restored_page.wait_for_timeout(40)
+            require(move_pad.get_attribute("data-phase") == "copy", "The Star Coach never gave the turn over.")
+            require(sorted(shown) == list(range(1, len(shown) + 1)) and len(shown) >= 2,
+                    "The status line did not name each pose the coach showed: " + repr(shown))
+            return [shown[index] for index in sorted(shown)]
+
+        for move_id, _ in watch_the_coach():
+            move_pad.locator(f'[data-move-id="{move_id}"]').click(timeout=5_000)
+        require("You copied all" in studio_status.inner_text(),
+                "Copying the coach with the pose buttons did not finish the round.")
+        for _, key in watch_the_coach():
+            restored_page.keyboard.press(key)
+        require("You copied all" in studio_status.inner_text(),
+                "Copying the coach with the arrow keys did not finish the round.")
+        click_button(restored_page, "Skip to the beat")
+        require(restored_page.locator("[data-gymnastics-moves]").is_hidden()
+                and restored_page.evaluate("document.activeElement?.dataset.gymnasticsAction") == "tap-beat",
+                "Skip to the beat did not move on, with the keyboard, to the beat button.")
+        restored_page.wait_for_function(
+            "() => !document.querySelector('[data-gymnastics-result]').hidden", timeout=30_000
+        )
+        moves_score = int(restored_page.locator("[data-gymnastics-moves-score]").inner_text().rstrip("%"))
+        require(moves_score > 0, "Two copied rounds earned no Mirror Moves score.")
+        restored_page.wait_for_timeout(1_000)
+        studio_save = json.loads(restored_page.evaluate(
+            "(key) => window.__academyQASaveValues.get(key)", STORAGE_KEY
+        )).get("state", {}).get("gymnastics", {}).get("routines", {})
+        require(any(record.get("lastRun", {}).get("movesScore") == moves_score for record in studio_save.values()),
+                "The finished routine did not save its Mirror Moves score.")
+
         # The Starlight Tumble arcade opens from the Gymnastics Studio, pauses and resumes, and a
         # finished run saves its score and opens the next arena.
-        restored_page.locator('[data-dock-id="gymnastics"]').click(timeout=5_000)
         click_button(restored_page, "Play Starlight Tumble")
         tumble_panel = restored_page.locator("[data-tumble-panel]")
         require(tumble_panel.is_visible() and tumble_panel.get_attribute("data-tumble-mode") == "lobby",
@@ -494,6 +543,7 @@ def main() -> None:
             "dock_exit_miss_recorded": True,
             "hands_on_games": True,
             "backup_export_import": True,
+            "mirror_moves": True,
             "tumble_arcade": True,
         }, indent=2))
         restored_context.close()

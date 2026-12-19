@@ -38,6 +38,14 @@ The Quests destination uses the chapter runtime snapshot and curriculum evidence
 - The keys 1–4 pick from the answers on screen (`getAnswerChoices`); with none showing, they do nothing rather than reach the dock shortcuts.
 - Around every question: a trail of stars (one per question, also given as "1 of 3 stars lit"), a first-try streak from two answers in a row, and the active pet, or Professor Hoot before a pet has joined, in a speech bubble that holds the feedback. The pet flips for a correct answer and giggles kindly at a miss. A correct answer bursts into sparkles and a miss wobbles the answer area; reduced motion leaves out the sparkles and keeps everything still. None of this is saved.
 
+## Gymnastics Studio and Mirror Moves
+
+- A routine opens with Mirror Moves. Four pose buttons, built once from `GYMNASTICS_MOVES`, each show a small figure (`createGymnastPoseIconMarkup`), the pose's name and its arrow key. While the coach shows a pose, its button lights up and its name gains a ✦, so the light never depends on color alone; the buttons are `aria-disabled` until it is the player's turn, and a pose chosen early only says to watch first.
+- The arrow keys copy poses from anywhere on the page while the pose buttons show. They are ignored with a modifier, on repeat, in text fields and sliders, and while an overlay is open.
+- The status line is a polite live region that names every pose the coach shows, each pose copied, a slip and the pose it should have been, and each round copied. Feedback from a tap stays until the routine moves on to its next moment.
+- "Skip to the beat" leaves Mirror Moves. When a stage's controls hide, focus moves on with them: from the pose buttons to "Tap the beat", shown but `aria-disabled` during the count-in, and from there to "Practice again". Starting a routine brings the pose buttons into view, and the keyboard with them when Begin practice had it.
+- The shell's 50 ms clock steps the engine, plays each pose's chime as the coach shows it and the ticks of the count-in and beats, and redraws `src/rendering/scenes/drawGymnasticsStudio.js` at the screen's pixel ratio. The drawing only reads the snapshot.
+
 ## Starlight Tumble arcade
 
 - The Gymnastics Studio shows a Play Starlight Tumble card, hidden during a chapter's gymnastics activity. It opens the arcade panel in place of the studio; "Back to the studio" returns and focuses the card's button again. Leaving the Gymnastics dock closes the arcade.

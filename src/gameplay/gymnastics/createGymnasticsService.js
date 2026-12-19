@@ -50,7 +50,7 @@ export function createGymnasticsService({ store, routineCatalog } = {}) {
       type: "gymnastics/routine-completed",
       payload: {
         routineId: result.routineId,
-        traceAccuracyScore: result.traceAccuracyScore,
+        movesScore: result.movesScore,
         rhythmTimingScore: result.rhythmTimingScore
       }
     });

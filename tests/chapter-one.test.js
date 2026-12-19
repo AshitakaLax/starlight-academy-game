@@ -160,12 +160,18 @@ test("Chapter 1's authored gymnastics step uses the playable ribbon routine and 
   assert.ok(routine);
   const engine = createGymnasticsEngine({ routine, config: gameConfig.gymnastics });
   const beatInterval = 60000 / routine.bpm;
-  const countInDuration = routine.countInBeats * beatInterval;
-  engine.start(0);
-  assert.equal(engine.update(countInDuration + 1).stage, "tracing");
-  for (const point of routine.tracePath) engine.recordTracePoint(point);
-  const rhythmStart = countInDuration + 2;
-  assert.equal(engine.finishTrace(rhythmStart).stage, "rhythm");
+  let now = 0;
+  let snapshot = engine.start(now);
+  assert.equal(snapshot.stage, "moves");
+  while (snapshot.stage === "moves") {
+    now += 20;
+    snapshot = engine.update(now);
+    if (snapshot.stage === "moves" && snapshot.moves.phase === "copy") {
+      for (const move of snapshot.moves.sequence) engine.chooseMove(move, now);
+    }
+  }
+  assert.equal(snapshot.stage, "count-in");
+  const rhythmStart = snapshot.countInStartedAtMs + routine.countInBeats * beatInterval;
   for (const beat of routine.beatCheckpoints) {
     assert.equal(engine.tapBeat(rhythmStart + beat * beatInterval).accepted, true);
   }
@@ -174,7 +180,7 @@ test("Chapter 1's authored gymnastics step uses the playable ribbon routine and 
   );
   assert.equal(completed.stage, "completed");
   assert.equal(completed.completed, true);
-  assert.equal(completed.traceAccuracyScore, 100);
+  assert.equal(completed.movesScore, 100);
   assert.equal(completed.rhythmTimingScore, 100);
   assert.equal(completed.starRating, 3);
 });

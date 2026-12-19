@@ -2,9 +2,9 @@ import { isPlainObject } from "../../core/state/stateUtils.js";
 import { gameConfig } from "../../config/gameConfig.js";
 import { selectGymnasticsProgress } from "./gymnasticsState.js";
 
-function calculateCombinedScore(traceAccuracyScore, rhythmTimingScore) {
+function calculateCombinedScore(movesScore, rhythmTimingScore) {
   const weights = gameConfig.gymnastics.scoreWeights;
-  return Math.round(traceAccuracyScore * weights.trace + rhythmTimingScore * weights.rhythm);
+  return Math.round(movesScore * weights.moves + rhythmTimingScore * weights.rhythm);
 }
 
 function calculateStarRating(score) {
@@ -19,19 +19,19 @@ export function createGymnasticsActionDefinitions({ routineCatalog } = {}) {
     "gymnastics/routine-completed": Object.freeze({
       validate(payload) {
         return isPlainObject(payload) && Object.keys(payload).length === 3
-          && Object.keys(payload).every((key) => ["routineId", "traceAccuracyScore", "rhythmTimingScore"].includes(key))
+          && Object.keys(payload).every((key) => ["routineId", "movesScore", "rhythmTimingScore"].includes(key))
           && typeof payload.routineId === "string" && routineCatalog.has(payload.routineId)
-          && Number.isInteger(payload.traceAccuracyScore) && payload.traceAccuracyScore >= 0 && payload.traceAccuracyScore <= 100
+          && Number.isInteger(payload.movesScore) && payload.movesScore >= 0 && payload.movesScore <= 100
           && Number.isInteger(payload.rhythmTimingScore) && payload.rhythmTimingScore >= 0 && payload.rhythmTimingScore <= 100
           ? true : "gymnastics/routine-completed expects a registered routine and two scores from 0 to 100.";
       },
       reduce(state, payload) {
         const progress = selectGymnasticsProgress(state, routineCatalog);
         const current = progress.routines[payload.routineId];
-        const combinedScore = calculateCombinedScore(payload.traceAccuracyScore, payload.rhythmTimingScore);
+        const combinedScore = calculateCombinedScore(payload.movesScore, payload.rhythmTimingScore);
         const starRating = calculateStarRating(combinedScore);
         const run = Object.freeze({
-          traceAccuracyScore: payload.traceAccuracyScore,
+          movesScore: payload.movesScore,
           rhythmTimingScore: payload.rhythmTimingScore,
           combinedScore,
           starRating
@@ -39,7 +39,7 @@ export function createGymnasticsActionDefinitions({ routineCatalog } = {}) {
         const nextRoutine = Object.freeze({
           completedRuns: Math.min(Number.MAX_SAFE_INTEGER, current.completedRuns + 1),
           personalBest: Object.freeze({
-            traceAccuracyScore: Math.max(current.personalBest.traceAccuracyScore, run.traceAccuracyScore),
+            movesScore: Math.max(current.personalBest.movesScore, run.movesScore),
             rhythmTimingScore: Math.max(current.personalBest.rhythmTimingScore, run.rhythmTimingScore),
             combinedScore: Math.max(current.personalBest.combinedScore, run.combinedScore),
             starRating: Math.max(current.personalBest.starRating, run.starRating)

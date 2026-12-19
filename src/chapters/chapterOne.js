@@ -125,7 +125,7 @@ export const chapterOneDefinition = createChapterDefinition({
   objectives: [
     "Continue equal-step patterns by skip counting.",
     "Use equal groups to solve multiplication facts.",
-    "Trace a ribbon path and follow a gentle rhythm."
+    "Copy a chain of gymnastics poses and follow a gentle rhythm."
   ],
   activities: [
     {
@@ -163,7 +163,7 @@ export const chapterOneDefinition = createChapterDefinition({
       id: "chapter-01.ribbon-dance",
       title: "The ribbon dance beneath the stars",
       type: "gymnastics",
-      description: "Trace the glowing ribbon and tap along with the stars. The routine reaches its finish even when a beat is missed.",
+      description: "Copy the Star Coach's poses, then tap along with the stars. The routine reaches its finish even when a pose or a beat is missed.",
       metadata: {
         routineId: "routine.starlight-ribbon",
         successText: "The ribbon's light has returned to the Lantern Tree."

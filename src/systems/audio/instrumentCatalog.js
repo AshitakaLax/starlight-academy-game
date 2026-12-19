@@ -118,6 +118,11 @@ export const SOUND_EFFECTS = Object.freeze({
     note("D6", 0.18, "harp", 0.6), note("A6", 0.24, "chime", 0.5)
   ]),
   beat: Object.freeze([note("A6", 0, "tick", 0.85)]),
+  // Mirror Moves: each pose has its own pitch, from the low tuck to the high star jump.
+  "pose-tuck": Object.freeze([note("A4", 0, "harp", 0.55), note("A5", 0.05, "chime", 0.3)]),
+  "pose-arabesque": Object.freeze([note("D5", 0, "harp", 0.55), note("D6", 0.05, "chime", 0.3)]),
+  "pose-leap": Object.freeze([note("E5", 0, "harp", 0.55), note("E6", 0.05, "chime", 0.3)]),
+  "pose-star": Object.freeze([note("A5", 0, "harp", 0.55), note("A6", 0.05, "chime", 0.3)]),
   // Starlight Tumble.
   go: Object.freeze([note("A5", 0, "chime", 0.5), note("E6", 0.07, "chime", 0.45), note("A6", 0.14, "chime", 0.42)]),
   jump: Object.freeze([note("A5", 0, "chime", 0.24), note("E6", 0.05, "chime", 0.2)]),

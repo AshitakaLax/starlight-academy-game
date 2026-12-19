@@ -1,4 +1,7 @@
 import { gameConfig } from "../../config/gameConfig.js";
+import { GYMNASTICS_MOVES } from "./gymnasticsCatalog.js";
+
+const MOVE_IDS = new Set(GYMNASTICS_MOVES.map((move) => move.id));
 
 function assertTimestamp(nowMs, previous = null) {
   if (!Number.isFinite(nowMs) || nowMs < 0) throw new TypeError("A routine timestamp must be a non-negative finite number.");
@@ -6,71 +9,27 @@ function assertTimestamp(nowMs, previous = null) {
   return nowMs;
 }
 
-function distance(left, right) {
-  return Math.hypot(left.x - right.x, left.y - right.y);
-}
-
-function distanceToSegment(point, start, end) {
-  const dx = end.x - start.x;
-  const dy = end.y - start.y;
-  const lengthSquared = dx * dx + dy * dy;
-  if (lengthSquared === 0) return distance(point, start);
-  const projection = Math.max(0, Math.min(1,
-    ((point.x - start.x) * dx + (point.y - start.y) * dy) / lengthSquared));
-  return distance(point, { x: start.x + projection * dx, y: start.y + projection * dy });
-}
-
-function samplePath(path, spacing) {
-  const samples = [path[0]];
-  for (let index = 1; index < path.length; index += 1) {
-    const start = path[index - 1];
-    const end = path[index];
-    const steps = Math.max(1, Math.ceil(distance(start, end) / spacing));
-    for (let step = 1; step <= steps; step += 1) {
-      const fraction = step / steps;
-      samples.push({
-        x: start.x + (end.x - start.x) * fraction,
-        y: start.y + (end.y - start.y) * fraction
-      });
-    }
-  }
-  return samples;
-}
-
-function scoreTrace(targets, trace, tolerance) {
-  if (trace.length === 0) return 0;
-  let covered = 0;
-  for (const target of targets) {
-    let nearest = Infinity;
-    if (trace.length === 1) {
-      nearest = distance(target, trace[0]);
-    } else {
-      for (let index = 1; index < trace.length; index += 1) {
-        nearest = Math.min(nearest, distanceToSegment(target, trace[index - 1], trace[index]));
-      }
-    }
-    if (nearest <= tolerance) covered += 1;
-  }
-  return Math.round((covered / targets.length) * 100);
-}
-
-function deriveCombinedScore(traceAccuracyScore, rhythmTimingScore, config) {
+function deriveCombinedScore(movesScore, rhythmTimingScore, config) {
   const weights = config.scoreWeights;
-  return Math.round(traceAccuracyScore * weights.trace + rhythmTimingScore * weights.rhythm);
+  return Math.round(movesScore * weights.moves + rhythmTimingScore * weights.rhythm);
 }
 
 function deriveStarRating(score, thresholds) {
   return thresholds.reduce((stars, threshold) => stars + (score >= threshold ? 1 : 0), 0);
 }
 
+function isBeatCount(value) {
+  return Number.isInteger(value) && value >= 1 && value <= 8;
+}
+
 function validateConfig(config) {
-  if (!config || !Number.isFinite(config.traceTolerance) || config.traceTolerance <= 0 || config.traceTolerance > 0.5
-      || !Number.isFinite(config.traceSampleSpacing) || config.traceSampleSpacing <= 0 || config.traceSampleSpacing > 0.25
+  if (!config || !isBeatCount(config.movesLeadBeats) || !isBeatCount(config.movesPauseBeats)
+      || !Number.isFinite(config.movesRetryShare) || config.movesRetryShare < 0 || config.movesRetryShare > 1
       || !Number.isFinite(config.timingWindowMs) || config.timingWindowMs < 50 || config.timingWindowMs > 1000
-      || !config.scoreWeights || !Number.isFinite(config.scoreWeights.trace)
-      || !Number.isFinite(config.scoreWeights.rhythm) || config.scoreWeights.trace < 0
+      || !config.scoreWeights || !Number.isFinite(config.scoreWeights.moves)
+      || !Number.isFinite(config.scoreWeights.rhythm) || config.scoreWeights.moves < 0
       || config.scoreWeights.rhythm < 0
-      || Math.abs(config.scoreWeights.trace + config.scoreWeights.rhythm - 1) > 0.000001
+      || Math.abs(config.scoreWeights.moves + config.scoreWeights.rhythm - 1) > 0.000001
       || !Array.isArray(config.starThresholds) || config.starThresholds.length !== 3
       || !config.starThresholds.every((value, index) => Number.isInteger(value) && value >= 1 && value <= 100
         && (index === 0 || value > config.starThresholds[index - 1]))) {
@@ -79,39 +38,63 @@ function validateConfig(config) {
 }
 
 /**
- * Deterministic routine state machine. The host supplies timestamps, so count-in
- * and beat windows do not depend on animation-frame frequency.
+ * Deterministic routine state machine. A routine has two parts. In Mirror Moves the Star
+ * Coach shows a chain of poses, one per beat, and the player copies it; each round adds a
+ * pose. A slip earns one more look; a second slip moves on to the next round. Then a
+ * count-in leads into the beat checkpoints, which the player taps. The host supplies
+ * timestamps, so nothing depends on animation-frame frequency, and no part can be failed.
+ *
+ * Stages: preview, moves, count-in, rhythm, completed. Inside moves, the phase is watch
+ * (before the first pose), show (the coach demonstrates), copy (the player's turn), then
+ * cheer (a round copied), oops (a slip; the coach shows it again) or next (moving on).
  */
 export function createGymnasticsEngine({ routine, config = gameConfig.gymnastics } = {}) {
-  if (!routine || typeof routine.id !== "string" || !Array.isArray(routine.tracePath)
-      || !Array.isArray(routine.beatCheckpoints)) {
+  if (!routine || typeof routine.id !== "string" || !Array.isArray(routine.moves)
+      || !Number.isInteger(routine.firstRound) || !Array.isArray(routine.beatCheckpoints)) {
     throw new TypeError("createGymnasticsEngine requires a validated routine.");
   }
   validateConfig(config);
   const beatIntervalMs = 60000 / routine.bpm;
   const countInDurationMs = routine.countInBeats * beatIntervalMs;
-  const traceTargets = samplePath(routine.tracePath, config.traceSampleSpacing);
+  const leadMs = config.movesLeadBeats * beatIntervalMs;
+  const pauseMs = config.movesPauseBeats * beatIntervalMs;
+  const roundLengths = [];
+  for (let length = routine.firstRound; length <= routine.moves.length; length += 1) roundLengths.push(length);
+  const totalMoves = roundLengths.reduce((sum, length) => sum + length, 0);
+
   let stage = "preview";
-  let startedAtMs = null;
-  let rhythmStartedAtMs = null;
   let lastTimestamp = null;
-  let tracePoints = [];
-  let traceAccuracyScore = null;
+  let countInStartedAtMs = null;
+  let rhythmStartedAtMs = null;
+  let movesScore = null;
   let rhythmTimingScore = null;
   let combinedScore = null;
   let starRating = null;
   let checkpoints = [];
+  let rounds = [];
+  let roundIndex = 0;
+  let attempt = 1;
+  let phase = null;
+  let phaseStartedAtMs = null;
+  let entered = 0;
+  let lastEntry = null;
 
   function reset() {
     stage = "preview";
-    startedAtMs = null;
-    rhythmStartedAtMs = null;
     lastTimestamp = null;
-    tracePoints = [];
-    traceAccuracyScore = null;
+    countInStartedAtMs = null;
+    rhythmStartedAtMs = null;
+    movesScore = null;
     rhythmTimingScore = null;
     combinedScore = null;
     starRating = null;
+    rounds = roundLengths.map((length) => ({ length, status: "pending", firstTry: 0, credit: 0 }));
+    roundIndex = 0;
+    attempt = 1;
+    phase = null;
+    phaseStartedAtMs = null;
+    entered = 0;
+    lastEntry = null;
     checkpoints = routine.beatCheckpoints.map((beat, index) => ({
       id: routine.id + ".beat-" + (index + 1),
       beat,
@@ -122,11 +105,57 @@ export function createGymnasticsEngine({ routine, config = gameConfig.gymnastics
   }
   reset();
 
+  function enterPhase(next, atMs) {
+    phase = next;
+    phaseStartedAtMs = atMs;
+  }
+
+  /** Ends Mirror Moves at `atMs`: scores the rounds and starts the count-in. */
+  function finishMoves(atMs) {
+    const credit = rounds.reduce((sum, round) => sum + round.credit, 0);
+    movesScore = Math.round((credit / totalMoves) * 100);
+    enterPhase("done", atMs);
+    stage = "count-in";
+    countInStartedAtMs = atMs;
+  }
+
+  function startRound(index, atMs) {
+    roundIndex = index;
+    attempt = 1;
+    entered = 0;
+    lastEntry = null;
+    rounds[index].status = "active";
+    enterPhase("show", atMs);
+  }
+
+  /** Runs the moves phases forward to `now`; a long gap can pass several of them. */
+  function advanceMoves(now) {
+    for (let guard = 0; guard < 64 && stage === "moves"; guard += 1) {
+      if (phase === "watch" && now >= phaseStartedAtMs + leadMs) {
+        startRound(0, phaseStartedAtMs + leadMs);
+      } else if (phase === "show" && now >= phaseStartedAtMs + rounds[roundIndex].length * beatIntervalMs) {
+        enterPhase("copy", phaseStartedAtMs + rounds[roundIndex].length * beatIntervalMs);
+      } else if (phase === "oops" && now >= phaseStartedAtMs + pauseMs) {
+        attempt = 2;
+        entered = 0;
+        enterPhase("show", phaseStartedAtMs + pauseMs);
+      } else if ((phase === "cheer" || phase === "next") && now >= phaseStartedAtMs + pauseMs) {
+        const at = phaseStartedAtMs + pauseMs;
+        if (roundIndex + 1 < rounds.length) startRound(roundIndex + 1, at);
+        else finishMoves(at);
+      } else {
+        return;
+      }
+    }
+  }
+
   function update(nowMs) {
     const now = assertTimestamp(nowMs, lastTimestamp);
     lastTimestamp = now;
-    if (stage === "count-in" && now - startedAtMs >= countInDurationMs) {
-      stage = "tracing";
+    if (stage === "moves") advanceMoves(now);
+    if (stage === "count-in" && now - countInStartedAtMs >= countInDurationMs) {
+      stage = "rhythm";
+      rhythmStartedAtMs = countInStartedAtMs + countInDurationMs;
     }
     if (stage === "rhythm") {
       const elapsed = now - rhythmStartedAtMs;
@@ -143,7 +172,7 @@ export function createGymnasticsEngine({ routine, config = gameConfig.gymnastics
           const precision = 1 - Math.min(1, Math.abs(checkpoint.offsetMs) / config.timingWindowMs) * 0.35;
           return total + precision * 100;
         }, 0) / checkpoints.length);
-        combinedScore = deriveCombinedScore(traceAccuracyScore ?? 0, rhythmTimingScore, config);
+        combinedScore = deriveCombinedScore(movesScore ?? 0, rhythmTimingScore, config);
         starRating = deriveStarRating(combinedScore, config.starThresholds);
         stage = "completed";
       }
@@ -158,27 +187,74 @@ export function createGymnasticsEngine({ routine, config = gameConfig.gymnastics
     reset();
     const now = assertTimestamp(nowMs);
     lastTimestamp = now;
-    startedAtMs = now;
-    stage = "count-in";
+    stage = "moves";
+    enterPhase("watch", now);
     return getSnapshot();
   }
 
-  function recordTracePoint(point) {
-    if (stage !== "tracing") throw new Error("Trace points can only be added during the tracing stage.");
-    if (!point || !Number.isFinite(point.x) || !Number.isFinite(point.y)
-        || point.x < 0 || point.x > 1 || point.y < 0 || point.y > 1) {
-      throw new TypeError("A trace point must contain normalized x and y coordinates from 0 to 1.");
+  /**
+   * The player copies the next pose. Poses chosen while the coach is still showing the chain
+   * are ignored rather than counted as slips.
+   */
+  function chooseMove(moveId, nowMs) {
+    if (!MOVE_IDS.has(moveId)) throw new TypeError("Unknown gymnastics move: " + moveId);
+    update(nowMs);
+    if (stage !== "moves") return Object.freeze({ accepted: false, reason: "not-in-moves-stage", snapshot: getSnapshot() });
+    if (phase !== "copy") {
+      return Object.freeze({
+        accepted: false,
+        reason: phase === "watch" || phase === "show" ? "watch-first" : "wait-for-next-round",
+        snapshot: getSnapshot()
+      });
     }
-    tracePoints.push(Object.freeze({ x: point.x, y: point.y }));
-    return tracePoints.length;
+    const round = rounds[roundIndex];
+    const expectedId = routine.moves[entered];
+    const correct = moveId === expectedId;
+    lastEntry = Object.freeze({ moveId, expectedId, correct, index: entered, atMs: lastTimestamp });
+    let reason;
+    if (correct) {
+      entered += 1;
+      if (entered < round.length) {
+        reason = "move-copied";
+      } else {
+        if (attempt === 1) {
+          round.firstTry = round.length;
+          round.credit = round.length;
+          round.status = "perfect";
+        } else {
+          round.credit = round.firstTry + (round.length - round.firstTry) * config.movesRetryShare;
+          round.status = "second-look";
+        }
+        reason = "round-copied";
+        enterPhase("cheer", lastTimestamp);
+      }
+    } else if (attempt === 1) {
+      round.firstTry = entered;
+      round.credit = entered;
+      reason = "look-again";
+      enterPhase("oops", lastTimestamp);
+    } else {
+      round.status = "moved-on";
+      reason = "moving-on";
+      enterPhase("next", lastTimestamp);
+    }
+    return Object.freeze({ accepted: true, correct, reason, snapshot: getSnapshot() });
   }
 
-  function finishTrace(nowMs) {
+  /** Leaves Mirror Moves early: moves copied so far keep their credit, and the count-in begins. */
+  function skipMoves(nowMs) {
     update(nowMs);
-    if (stage !== "tracing") throw new Error("The count-in must finish before tracing can be completed.");
-    traceAccuracyScore = scoreTrace(traceTargets, tracePoints, config.traceTolerance);
-    rhythmStartedAtMs = lastTimestamp;
-    stage = "rhythm";
+    if (stage !== "moves") throw new Error("Mirror Moves can only be skipped while it is under way.");
+    for (let index = roundIndex; index < rounds.length; index += 1) {
+      const round = rounds[index];
+      if (round.status === "perfect" || round.status === "second-look" || round.status === "moved-on") continue;
+      if (index === roundIndex && phase === "copy" && attempt === 1) {
+        round.firstTry = entered;
+        round.credit = entered;
+      }
+      round.status = "skipped";
+    }
+    finishMoves(lastTimestamp);
     return getSnapshot();
   }
 
@@ -208,8 +284,30 @@ export function createGymnasticsEngine({ routine, config = gameConfig.gymnastics
     return Object.freeze({ accepted: true, reason: "beat-recorded", checkpointId: nearest.checkpoint.id, snapshot: getSnapshot() });
   }
 
+  function describeMoves() {
+    if (stage === "preview") return null;
+    const round = rounds[roundIndex];
+    const showing = stage === "moves" && phase === "show";
+    const shownIndex = showing
+      ? Math.min(round.length - 1, Math.floor((lastTimestamp - phaseStartedAtMs) / beatIntervalMs))
+      : null;
+    return Object.freeze({
+      phase,
+      phaseStartedAtMs,
+      roundIndex,
+      roundCount: rounds.length,
+      roundLength: round.length,
+      attempt,
+      sequence: Object.freeze(routine.moves.slice(0, round.length)),
+      shownIndex,
+      enteredCount: entered,
+      lastEntry,
+      rounds: Object.freeze(rounds.map((entry) => Object.freeze({ ...entry })))
+    });
+  }
+
   function getSnapshot() {
-    const elapsedCountIn = stage === "count-in" ? Math.max(0, lastTimestamp - startedAtMs) : 0;
+    const elapsedCountIn = stage === "count-in" ? Math.max(0, lastTimestamp - countInStartedAtMs) : 0;
     const countInBeat = stage === "count-in"
       ? Math.max(1, routine.countInBeats - Math.floor(elapsedCountIn / beatIntervalMs))
       : null;
@@ -219,9 +317,10 @@ export function createGymnasticsEngine({ routine, config = gameConfig.gymnastics
       stage,
       countInBeat,
       beatIntervalMs,
-      tracePointCount: tracePoints.length,
-      tracePoints: Object.freeze(tracePoints.map((point) => Object.freeze({ ...point }))),
-      traceAccuracyScore,
+      countInStartedAtMs,
+      rhythmStartedAtMs,
+      moves: describeMoves(),
+      movesScore,
       rhythmTimingScore,
       combinedScore,
       starRating,
@@ -234,8 +333,8 @@ export function createGymnasticsEngine({ routine, config = gameConfig.gymnastics
   return Object.freeze({
     start,
     update,
-    recordTracePoint,
-    finishTrace,
+    chooseMove,
+    skipMoves,
     tapBeat,
     reset,
     getSnapshot

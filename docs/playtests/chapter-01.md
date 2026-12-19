@@ -28,6 +28,6 @@ This review did **not** launch the packaged HTML in Chrome or Edge and did not i
 1. Download the `starlight-academy-html` artifact from the successful GitHub Actions run and open the built HTML in desktop Chrome and Edge; exercise mouse, Tab/Enter, 1–4, and H across story, learning, challenge, gymnastics, and Settings.
 2. Observe whether the learner understands the skip-counting pattern, equal-groups prompt, hint stages, and completion reward without coaching.
 3. Check the chapter and gymnastics panels at normal and enlarged text sizes, reduced motion, and representative desktop window sizes.
-4. Confirm count-in and beat audio clarity, trace interaction reliability, save/reload behavior, and wardrobe reward visibility.
+4. Confirm count-in and beat audio clarity, how easily the player copies the Star Coach's poses, save/reload behavior, and wardrobe reward visibility.
 
 **Gate:** Source review, automated checks, regression tests, and single-file build are complete. STEP-22 remains partially complete until live desktop and learner observations are recorded. Do not treat the chapter as approved for mass content production yet.
