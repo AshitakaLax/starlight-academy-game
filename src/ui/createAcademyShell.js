@@ -185,6 +185,11 @@ const MARKUP = String.raw`<div class="academy-shell" data-text-scale="normal" da
             <h3 data-gymnastics-routine-title>Starlight Ribbon Waltz</h3>
             <p data-gymnastics-routine-description>Copy the coach's poses, then tap each star as the music reaches its beat.</p>
             <p class="gymnastics-stats" data-gymnastics-stats>Practice records will appear here.</p>
+            <div class="gymnastics-tempo" data-gymnastics-tempo role="group" aria-label="Practice speed" aria-describedby="gymnastics-tempo-help">
+              <button class="gymnastics-tempo-choice" type="button" data-gymnastics-action="tempo" data-tempo="full" aria-pressed="true"><strong>Full tempo</strong><small data-tempo-detail="full"></small></button>
+              <button class="gymnastics-tempo-choice" type="button" data-gymnastics-action="tempo" data-tempo="gentle" aria-pressed="false"><strong>Gentle tempo</strong><small data-tempo-detail="gentle"></small></button>
+              <span id="gymnastics-tempo-help" data-gymnastics-tempo-help></span>
+            </div>
             <button class="wardrobe-primary-action" type="button" data-gymnastics-action="start">Begin practice</button>
           </div>
           <span class="gymnastics-ribbon-art" aria-hidden="true">✶ ✦ ✶</span>
@@ -488,6 +493,8 @@ export function createAcademyShell({
     gymnasticsCanvas: requireElement(root, "[data-gymnastics-canvas]"),
     gymnasticsCanvasHelp: requireElement(root, "[data-gymnastics-canvas-help]"),
     gymnasticsStart: requireElement(root, '[data-gymnastics-action="start"]'),
+    gymnasticsTempo: requireElement(root, "[data-gymnastics-tempo]"),
+    gymnasticsTempoHelp: requireElement(root, "[data-gymnastics-tempo-help]"),
     gymnasticsMoves: requireElement(root, "[data-gymnastics-moves]"),
     gymnasticsMovePad: requireElement(root, "[data-gymnastics-move-pad]"),
     gymnasticsRhythmActions: requireElement(root, "[data-gymnastics-rhythm-actions]"),
@@ -606,6 +613,9 @@ export function createAcademyShell({
   let gymnasticsCountInCueBeat = 0;
   let gymnasticsRhythmCueIndex = 0;
   let gymnasticsPoseCue = null;
+  let gymnasticsTempo = "full";
+  let gymnasticsPausedAt = null;
+  let gymnasticsPausedMs = 0;
   let gymnasticsFeedback = null;
   let gymnasticsStatusMessage = "Your routine is ready when you are.";
 
@@ -2719,8 +2729,13 @@ export function createAcademyShell({
     return true;
   }
 
-  function gymnasticsNow() {
+  function realNow() {
     return windowRef?.performance?.now?.() ?? globalThis.performance?.now?.() ?? Date.now();
+  }
+
+  /** The routine's clock: real time less the time the page spent hidden, so nothing runs on unseen. */
+  function gymnasticsNow() {
+    return (gymnasticsPausedAt ?? realNow()) - gymnasticsPausedMs;
   }
 
   let rhythmMusicDucked = false;
@@ -2848,6 +2863,20 @@ export function createAcademyShell({
     }));
   }
 
+  /** Full or gentle tempo, chosen before a routine starts; gentle scores and earns stars the same way. */
+  function renderTempoChoice(routine) {
+    const practicing = Boolean(gymnasticsSession && gymnasticsSession.getSnapshot().stage !== "completed");
+    const scale = gameConfig.gymnastics.practiceTempoScale;
+    for (const button of panel.gymnasticsTempo.querySelectorAll?.("[data-tempo]") ?? []) {
+      button.setAttribute("aria-pressed", String(button.dataset.tempo === gymnasticsTempo));
+      button.disabled = practicing;
+      const detail = button.querySelector?.("[data-tempo-detail]");
+      if (detail) setText(detail, Math.round(routine.bpm * (button.dataset.tempo === "gentle" ? scale : 1)) + " beats a minute");
+    }
+    setText(panel.gymnasticsTempoHelp, "Gentle tempo slows the coach and the beat to "
+      + Math.round(scale * 100) + "% speed. Stars count the same at either tempo.");
+  }
+
   function renderGymnastics(statusMessage = null) {
     syncRhythmMusic();
     if (!gymnasticsService) {
@@ -2859,6 +2888,7 @@ export function createAcademyShell({
     const routine = getDisplayedRoutine();
     if (!routine) return;
     renderRoutinePicker(routine);
+    renderTempoChoice(routine);
     panel.gymnasticsRoutineTitle.textContent = routine.title;
     panel.gymnasticsRoutineDescription.textContent = routine.description;
     const progress = routine.progress;
@@ -2986,7 +3016,11 @@ export function createAcademyShell({
           return "Your routine is under way.";
       }
     }
-    if (snapshot.stage === "count-in") return "Now dance it to the music! Count-in: " + snapshot.countInBeat;
+    if (snapshot.stage === "count-in") {
+      return snapshot.checkpoints.some((checkpoint) => checkpoint.status !== "pending")
+        ? "Welcome back! The beat starts again in " + snapshot.countInBeat + "."
+        : "Now dance it to the music! Count-in: " + snapshot.countInBeat;
+    }
     if (snapshot.stage === "rhythm") {
       const resolved = snapshot.checkpoints.filter((checkpoint) => checkpoint.status !== "pending").length;
       return "Star " + Math.min(resolved + 1, snapshot.checkpoints.length) + " of " + snapshot.checkpoints.length
@@ -3029,7 +3063,7 @@ export function createAcademyShell({
   function playGymnasticsCues(snapshot, now) {
     const routine = gymnasticsCueRoutine;
     if (!routine) return;
-    const interval = 60000 / routine.bpm;
+    const interval = snapshot.beatIntervalMs;
     const moves = snapshot.moves;
     if (snapshot.stage === "moves" && moves.phase === "show") {
       const cue = moves.roundIndex + ":" + moves.attempt + ":" + moves.shownIndex;
@@ -3061,7 +3095,9 @@ export function createAcademyShell({
     const routine = getStudioRoutine();
     if (!routine) return;
     stopGymnasticsClock();
-    gymnasticsSession = gymnasticsService.createSession(routine.id);
+    gymnasticsSession = gymnasticsService.createSession(routine.id, {
+      tempoScale: gymnasticsTempo === "gentle" ? gameConfig.gymnastics.practiceTempoScale : 1
+    });
     gymnasticsCueRoutine = routine;
     gymnasticsRecorded = false;
     chapterGymnasticsCompleted = false;
@@ -3109,6 +3145,29 @@ export function createAcademyShell({
     button.dataset.flash = kind;
   }
 
+  /**
+   * The routine's clock stops while the page is hidden. Coming back, the player gets a fresh start
+   * at the part they were in: the coach shows the round again, or a count-in leads back to the beat.
+   */
+  function handleGymnasticsVisibility() {
+    if (documentRef.visibilityState === "hidden") {
+      if (gymnasticsPausedAt === null) gymnasticsPausedAt = realNow();
+      return;
+    }
+    if (gymnasticsPausedAt === null) return;
+    gymnasticsPausedMs += realNow() - gymnasticsPausedAt;
+    gymnasticsPausedAt = null;
+    if (!gymnasticsSession || panel.gymnasticsPanel.hidden) return;
+    const result = gymnasticsSession.resumeAfterPause(gymnasticsNow());
+    if (!result.accepted) return;
+    gymnasticsPoseCue = null;
+    gymnasticsCountInCueBeat = 0;
+    gymnasticsRhythmCueIndex = result.snapshot.checkpoints.filter((checkpoint) => checkpoint.status !== "pending").length;
+    gymnasticsFeedback = null;
+    if (result.reason === "replaying") showGymnasticsFeedback("Welcome back! Watch the coach show the poses again.");
+    else renderGymnastics();
+  }
+
   /** Arrow keys copy poses while the coach's chain is on screen, and nowhere else. */
   function handleGymnasticsKeydown(event) {
     if (event.defaultPrevented || event.repeat || event.isComposing || event.altKey || event.ctrlKey || event.metaKey) return;
@@ -3136,6 +3195,14 @@ export function createAcademyShell({
           gymnasticsSession = null;
           gymnasticsCueRoutine = null;
           gymnasticsStatusMessage = routine.title + " is ready. Begin practice when you like.";
+        }
+        renderGymnastics();
+      } else if (action === "tempo") {
+        if (!(gymnasticsSession && gymnasticsSession.getSnapshot().stage !== "completed")) {
+          gymnasticsTempo = control.dataset.tempo === "gentle" ? "gentle" : "full";
+          gymnasticsStatusMessage = gymnasticsTempo === "gentle"
+            ? "Gentle tempo chosen. Begin practice when you like."
+            : "Full tempo chosen. Begin practice when you like.";
         }
         renderGymnastics();
       } else if (action === "start") {
@@ -3630,6 +3697,7 @@ export function createAcademyShell({
   const chapterKeyTarget = typeof documentRef.addEventListener === "function" ? documentRef : root;
   chapterKeyTarget.addEventListener("keydown", handleChapterKeydown);
   chapterKeyTarget.addEventListener("keydown", handleGymnasticsKeydown);
+  documentRef?.addEventListener?.("visibilitychange", handleGymnasticsVisibility);
   panel.coloringCanvas.addEventListener("pointerdown", handleColoringPointerDown);
   panel.coloringCanvas.addEventListener("pointermove", handleColoringPointerMove);
   panel.coloringCanvas.addEventListener("pointerup", handleColoringPointerEnd);
@@ -3668,6 +3736,7 @@ export function createAcademyShell({
       root.removeEventListener("input", handleInput);
       chapterKeyTarget.removeEventListener("keydown", handleChapterKeydown);
       chapterKeyTarget.removeEventListener("keydown", handleGymnasticsKeydown);
+      documentRef?.removeEventListener?.("visibilitychange", handleGymnasticsVisibility);
       panel.coloringCanvas.removeEventListener("pointerdown", handleColoringPointerDown);
       panel.coloringCanvas.removeEventListener("pointermove", handleColoringPointerMove);
       panel.coloringCanvas.removeEventListener("pointerup", handleColoringPointerEnd);

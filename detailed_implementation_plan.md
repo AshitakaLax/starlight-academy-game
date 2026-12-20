@@ -213,7 +213,8 @@ A missed cue never ends a routine. Do not show a failure state, remove previousl
 ### 4.4 Accessibility and progression
 
 - Provide a visible count-in, clear checkpoint indicators, and a demonstration of every pose before the player copies it.
-- Support adjustable tempo or an easier practice speed. Tempo choice must not create a punitive experience.
+- Support adjustable tempo or an easier practice speed. Tempo choice must not create a punitive experience. Since STEP-58, Gentle tempo plays a routine at 75% speed, and stars count the same at either tempo.
+- Show each beat coming, not only hear it: since STEP-58, a ring closes on the next beat star over the two beats before it.
 - Let every pose be chosen with a button or a key, and announce each pose the coach shows in words, so the game never depends on seeing the figures or on color alone.
 - Use generous timing windows at introductory tiers and tune them with playtesting.
 - Make the coach and the player's gymnast visually distinct from each other and from the background art.
